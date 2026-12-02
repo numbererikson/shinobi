@@ -155,6 +155,7 @@ describe('every state-changing route sits behind the guard', () => {
     const firstRoute = body.search(/app\.(get|post|put|patch|delete|on|all)\(/);
     expect(firstRoute).toBeGreaterThan(guardAt);
     const before = body.slice(0, guardAt);
-    expect(before.match(/app\.use\(/g) ?? []).toHaveLength(3); // compress(), the security headers, and the guard's own app.use(
+    // compress(), the security headers, the cache policy, and the guard's own app.use(
+    expect(before.match(/app\.use\(/g) ?? []).toHaveLength(4);
   });
 });

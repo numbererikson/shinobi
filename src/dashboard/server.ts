@@ -3,7 +3,6 @@ import { deleteAllNotifications, deleteNotification, listNotifications, markAllN
 import { serve, type ServerType } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { compress } from 'hono/compress';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
@@ -112,6 +111,8 @@ import { scheduleEmbeddingMaintenance } from '../services/embedding/background.j
 import { reviewDeadEnd, scheduleSuggestionPurge, type ReviewAction } from '../services/dead-ends/suggest.js';
 import { clientKeyOf, createRateLimiter, mcpRateLimiter } from '../lib/rate-limit.js';
 import { securityHeaders } from './security-headers.js';
+import { cacheControl } from './cache-control.js';
+import { limitBody } from './body-limit.js';
 
 export interface StartDashboardOptions {
   port?: number;
@@ -177,6 +178,10 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
   // its own scripts, is never framed, and sends no referrer to other sites.
   app.use('*', securityHeaders());
 
+  // And every response says who may keep a copy: a CDN in front must never
+  // hold the service worker of the previous release or a file behind the sign-in.
+  app.use('*', cacheControl());
+
   // Before anything else looks at the request: a rebound host name or a
   // cross-site form must never reach a route, with or without auth.
   const authEnabled = Boolean(auth?.enabled && auth.token);
@@ -184,10 +189,10 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
 
   // Routes anyone can reach read only small bodies. (Wrong tokens are counted
   // per client inside the auth middleware, on every path.)
-  app.use('/auth/*', bodyLimit({ maxSize: 16 * 1024 }));
-  app.use('/oauth/*', bodyLimit({ maxSize: 64 * 1024 }));
-  app.use('/api/github/webhook', bodyLimit({ maxSize: 5 * 1024 * 1024 }));
-  app.use('/api/push/shown/*', bodyLimit({ maxSize: 1024 }));
+  app.use('/auth/*', limitBody(16 * 1024));
+  app.use('/oauth/*', limitBody(64 * 1024));
+  app.use('/api/github/webhook', limitBody(5 * 1024 * 1024));
+  app.use('/api/push/shown/*', limitBody(1024));
   if (opts?.mcp) {
     const mcpLimiter = mcpRateLimiter();
     app.use('/mcp', mcpLimiter.middleware);
