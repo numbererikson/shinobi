@@ -1,0 +1,12 @@
+{
+  "name": "shinobi",
+  "description": "Shinobi: persistent memory for coding agents.",
+  "owner": { "name": "Tomislav Krizan" },
+  "plugins": [
+    {
+      "name": "shinobi",
+      "source": "./claude-plugin",
+      "description": "Shinobi MCP tools plus hooks for your working rules and dead ends."
+    }
+  ]
+}

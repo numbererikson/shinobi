@@ -1,0 +1,7 @@
+# Shell scripts run under bash on every OS (Git Bash on Windows): CRLF breaks them.
+*.sh text eol=lf
+# Git hooks are shell scripts too.
+scripts/hooks/* text eol=lf
+# Scripts that start with a "#!" line (the Claude Code hook, the checks): the
+# test runner does not load one that was checked out with CRLF.
+*.mjs text eol=lf

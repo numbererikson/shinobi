@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discussion / question
+    url: https://github.com/numbererikson/shinobi/discussions
+    about: Ask a question about using Shinobi (please do not open issues for questions)
+  - name: Documentation
+    url: https://github.com/numbererikson/shinobi#documentation
+    about: Getting started, a server of your own, the Claude Code plugin, plugins, configuration
+  - name: Report a vulnerability
+    url: https://github.com/numbererikson/shinobi/blob/main/SECURITY.md
+    about: Security problems are reported by email, not in a public issue

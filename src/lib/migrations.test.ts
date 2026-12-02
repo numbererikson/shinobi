@@ -1,0 +1,59 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import Database from 'better-sqlite3';
+import type { Database as DatabaseT } from 'better-sqlite3';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { applyPendingMigrations, migrationChecksum } from './migrations.js';
+
+const LF = 'CREATE TABLE things (\n  id INTEGER PRIMARY KEY\n);\n';
+const CRLF = LF.replace(/\n/g, '\r\n');
+const raw = (content: string) => createHash('sha256').update(content).digest('hex');
+
+let dir: string;
+let db: DatabaseT;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'shinobi-migrations-'));
+  db = new Database(':memory:');
+});
+
+afterEach(() => {
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const stored = () => (db.prepare('SELECT checksum FROM schema_migrations WHERE filename = ?').get('0001_things.sql') as { checksum: string }).checksum;
+
+describe('migration checksums do not depend on line endings', () => {
+  it('gives a CRLF checkout and an LF one the same checksum', () => {
+    expect(migrationChecksum(CRLF)).toBe(migrationChecksum(LF));
+    expect(migrationChecksum(LF)).toBe(raw(LF));
+  });
+
+  it('applied from a CRLF file, then read as LF: still the same migration', () => {
+    writeFileSync(join(dir, '0001_things.sql'), CRLF);
+    expect(applyPendingMigrations(db, dir).applied).toEqual(['0001_things.sql']);
+    expect(stored()).toBe(raw(LF));
+
+    writeFileSync(join(dir, '0001_things.sql'), LF);
+    const second = applyPendingMigrations(db, dir);
+    expect(second.skipped).toEqual(['0001_things.sql']);
+    expect(second.mismatched).toEqual([]);
+  });
+
+  it('accepts the CRLF checksum an earlier version stored', () => {
+    writeFileSync(join(dir, '0001_things.sql'), LF);
+    applyPendingMigrations(db, dir);
+    db.prepare('UPDATE schema_migrations SET checksum = ? WHERE filename = ?').run(raw(CRLF), '0001_things.sql');
+    expect(applyPendingMigrations(db, dir).mismatched).toEqual([]);
+  });
+
+  it('still reports a migration whose statements changed', () => {
+    writeFileSync(join(dir, '0001_things.sql'), LF);
+    applyPendingMigrations(db, dir);
+    writeFileSync(join(dir, '0001_things.sql'), LF.replace('things', 'other_things'));
+    expect(applyPendingMigrations(db, dir).mismatched).toEqual(['0001_things.sql']);
+  });
+});

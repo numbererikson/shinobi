@@ -1,0 +1,96 @@
+{
+  "name": "@shinobiapps/shinobi",
+  "version": "0.19.0",
+  "mcpName": "io.github.numbererikson/shinobi",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Task spine + dead-end search + approvals for AI coding agents (Claude Code, Cursor, Cline, Continue.dev, Zed). Past dead ends are searched by meaning before your agent writes code. Runs on your machine or on your own server: one brain for every device.",
+  "type": "module",
+  "bin": {
+    "shinobi": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "migrations",
+    "docs",
+    "!docs/img",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md"
+  ],
+  "scripts": {
+    "prepare": "node scripts/prepare.mjs",
+    "clean:dist": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "prepublishOnly": "npm run clean:dist && npm install --prefix dashboard-spa --no-audit --no-fund && npm run build",
+    "build": "tsc && npm run build:spa",
+    "build:spa": "npm run build --prefix dashboard-spa",
+    "dev": "tsx src/cli.ts",
+    "dev:spa": "cd dashboard-spa && vite",
+    "mcp": "tsx src/server/mcp.ts",
+    "dashboard": "tsx src/cli.ts dashboard",
+    "migrate": "tsx src/lib/migrations.ts",
+    "smoke:tools": "node --import tsx scripts/smoke-tools-direct.ts",
+    "smoke:mcp": "node --import tsx scripts/smoke-mcp-stdio.ts",
+    "smoke:dashboard": "node --import tsx scripts/smoke-dashboard.ts",
+    "smoke:mcp-http": "node --import tsx scripts/smoke-mcp-http.ts",
+    "test": "npm run check:private && npm run build && npm run test:vitest && npm run smoke:tools && npm run smoke:mcp && npm run smoke:mcp-http && npm run smoke:dashboard",
+    "test:vitest": "vitest run",
+    "test:watch": "vitest",
+    "migrate:resync-checksums": "tsx scripts/resync-migration-checksums.ts",
+    "check:private": "node scripts/check-private.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.0",
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "better-sqlite3": "^12.11.1",
+    "hono": "^4.6.0",
+    "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.0",
+    "@types/node": "^20.0.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@types/web-push": "^3.6.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "autoprefixer": "^10.4.0",
+    "postcss": "^8.4.0",
+    "tailwindcss": "^3.4.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0",
+    "vitest": "^2.1.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude-code",
+    "cursor",
+    "ai-coding-agents",
+    "task-management",
+    "dead-ends",
+    "approvals",
+    "remote-mcp"
+  ],
+  "license": "MIT",
+  "author": "Tomislav Krizan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/numbererikson/shinobi.git"
+  },
+  "bugs": {
+    "url": "https://github.com/numbererikson/shinobi/issues"
+  },
+  "homepage": "https://shinobi-apps.com/shinobi",
+  "optionalDependencies": {
+    "@huggingface/transformers": "4.3.2"
+  }
+}

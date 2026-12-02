@@ -1,0 +1,121 @@
+name: docker-build
+
+# The `test` workflow runs on the runner's Node and never builds the image, so
+# a change that breaks the image (a base-image bump, a native dependency, the
+# Dockerfile itself) would only fail at the next release. This builds the
+# image for changes that can break it and checks it inside a container: the
+# CLI starts, the server reports healthy and the built-in embedding model
+# loads and embeds. It can also be started by hand before a release
+# (`gh workflow run docker-build.yml`).
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - package.json
+      - package-lock.json
+      - src/services/embedding/**
+      - .github/workflows/docker-build.yml
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - package.json
+      - package-lock.json
+      - src/services/embedding/**
+      - .github/workflows/docker-build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: shinobi:pr
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Image size
+        run: docker image ls shinobi:pr --format '{{.Size}}'
+
+      - name: CLI starts
+        run: docker run --rm shinobi:pr node dist/cli.js --version
+
+      # Through the running server, the way production uses it: a standalone
+      # script once passed while the server could not load the model (the
+      # HTTP adapter had replaced the global Response).
+      - name: Built-in embeddings work inside the running server (downloads the model)
+        run: |
+          docker run -d --name shinobi-ci -p 127.0.0.1:8765:8765 -e SHINOBI_DASHBOARD_TOKEN=ci-token shinobi:pr
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8765/health > /dev/null && break; sleep 2; done
+          call() {
+            curl -fsS http://127.0.0.1:8765/mcp \
+              -H 'authorization: Bearer ci-token' -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+              -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}" \
+              | jq -r '.result.content[0].text'
+          }
+          project=$(call create_project '{"title":"ci"}' | jq -r '.id')
+          logged=$(call log_dead_end "{\"project_id\":$project,\"attempted_approach\":\"Bump the Docker base image from node:22-slim to node:25-slim\",\"failure_reason\":\"better-sqlite3 has no prebuilt binary\"}")
+          echo "$logged" | jq '{embedded, embedding_provider}'
+          found=$(call check_dead_ends "{\"project_id\":$project,\"approach\":\"nadogradi Docker sliku na Node 25\"}")
+          echo "$found" | jq '{mode, provider, count}'
+          if ! echo "$logged" | jq -e '.embedded == true' > /dev/null || ! echo "$found" | jq -e '.mode == "hybrid" and .count == 1' > /dev/null; then
+            docker logs shinobi-ci
+            exit 1
+          fi
+
+      # The image's own HEALTHCHECK, as `docker ps` and orchestrators read it.
+      - name: The container reports healthy
+        run: |
+          for i in $(seq 1 60); do
+            [ "$(docker inspect --format '{{.State.Health.Status}}' shinobi-ci)" = "healthy" ] && exit 0
+            sleep 2
+          done
+          docker inspect --format '{{json .State.Health}}' shinobi-ci
+          exit 1
+
+      # A release only bumps Shinobi's version. Rebuild with a bumped version and
+      # check that every layer up to node_modules stays identical, so servers
+      # download just the app code on an upgrade. Only the last three layers
+      # (dist, package.json, migrations) may differ.
+      - name: A version bump keeps the dependency layers
+        run: docker image inspect shinobi:pr --format '{{range .RootFS.Layers}}{{println .}}{{end}}' | sed '/^$/d' > layers-before.txt
+
+      - name: Bump the version
+        run: npm version prerelease --preid ci --no-git-tag-version --ignore-scripts
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: shinobi:bumped
+          cache-from: type=gha
+
+      - name: Compare layers
+        run: |
+          docker image inspect shinobi:bumped --format '{{range .RootFS.Layers}}{{println .}}{{end}}' | sed '/^$/d' > layers-after.txt
+          echo "layers: $(wc -l < layers-before.txt) before, $(wc -l < layers-after.txt) after"
+          if ! diff <(head -n -3 layers-before.txt) <(head -n -3 layers-after.txt); then
+            echo "A version bump changed a layer below the app code: every server would download it again." >&2
+            exit 1
+          fi

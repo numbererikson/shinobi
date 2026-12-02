@@ -1,0 +1,219 @@
+name: release
+
+# One release, one run. Publishing the GitHub Release creates the `v*` tag,
+# and this workflow then:
+#   test          the full suite, on the tagged commit
+#   image         builds the image and runs it: starts, reports healthy, answers
+#   npm           publishes @shinobiapps/shinobi with a provenance statement
+#   docker        pushes the image (version + latest), multi-arch
+#   mcp-registry  publishes server.json to the official MCP Registry
+# npm and docker both wait for `test` and `image`: a release whose tests fail
+# or whose container does not start ships nothing, instead of an image
+# without its npm package or the other way round.
+#
+# Secrets: NPM_TOKEN (npm automation token), DOCKERHUB_USERNAME and
+# DOCKERHUB_TOKEN (Read/Write). The MCP Registry step needs none (GitHub OIDC).
+#
+# To drop NPM_TOKEN: configure a trusted publisher for the package on
+# npmjs.com (repository numbererikson/shinobi, workflow filename release.yml),
+# then delete the NODE_AUTH_TOKEN line and the --provenance flag below
+# (provenance is then automatic).
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # onnxruntime-node (under the optional @huggingface/transformers) downloads
+  # CUDA 12 binaries from NuGet on linux-x64 in its install script. Shinobi
+  # embeds on the CPU and needs none of them; when that download stalls, npm
+  # silently drops the whole optional package and the embedding tests fail.
+  ONNXRUNTIME_NODE_INSTALL: skip
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      # "Bumped but forgot to publish" and "published the wrong version" both stop here.
+      - name: Verify tag matches package.json version
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
+            echo "Tag v$TAG_VERSION does not match package.json version $PKG_VERSION" >&2
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Run full test suite
+        run: npm test
+
+  # The image is built and run before anything is published: a container that
+  # does not start must never become `latest`.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: shinobi:release-check
+          cache-from: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/shinobi:buildcache
+
+      - name: The image starts, reports healthy and answers an MCP call
+        run: |
+          set -euo pipefail
+          docker run --rm shinobi:release-check node dist/cli.js --version
+          docker run -d --name shinobi-check -p 127.0.0.1:8765:8765 \
+            -e SHINOBI_DASHBOARD_TOKEN=release-check-token -e SHINOBI_EMBED_PROVIDER=none shinobi:release-check
+          for i in $(seq 1 60); do
+            [ "$(docker inspect --format '{{.State.Health.Status}}' shinobi-check)" = "healthy" ] && break
+            sleep 2
+          done
+          if [ "$(docker inspect --format '{{.State.Health.Status}}' shinobi-check)" != "healthy" ]; then
+            docker inspect --format '{{json .State.Health}}' shinobi-check
+            docker logs shinobi-check
+            exit 1
+          fi
+          created=$(curl -fsS http://127.0.0.1:8765/mcp \
+            -H 'authorization: Bearer release-check-token' -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_project","arguments":{"title":"release check"}}}')
+          if ! echo "$created" | jq -e '.result.content[0].text | fromjson | .id == 1' > /dev/null; then
+            echo "$created"
+            docker logs shinobi-check
+            exit 1
+          fi
+
+  npm:
+    needs: [test, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # provenance statement (and trusted publishing, once configured)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - run: npm ci
+
+      - name: Publish to npm
+        run: npm publish --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  docker:
+    needs: [test, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/shinobi
+          tags: |
+            type=semver,pattern={{version}}
+            type=raw,value=latest
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Reuse unchanged layers (OS packages, node_modules) across releases:
+          # same digests mean servers only pull the layers that really changed.
+          # The cache lives in the registry, not in GitHub's cache: a run for a
+          # tag reads GitHub caches only from that tag and main, so each release
+          # started cold, rebuilt every layer and made servers pull ~85 MB.
+          cache-from: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/shinobi:buildcache
+          cache-to: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/shinobi:buildcache,mode=max
+
+      # What an upgrade from the previous release downloads. A warning means a
+      # layer below the app code changed (expected only after a base-image or
+      # dependency bump).
+      - name: Upgrade size from the previous release
+        env:
+          REPO: ${{ secrets.DOCKERHUB_USERNAME }}/shinobi
+        run: |
+          PREV=$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | grep -vx "${GITHUB_REF_NAME#v}" | tail -1)
+          if [ -z "$PREV" ]; then echo "No previous release."; exit 0; fi
+          node scripts/image-layer-diff.mjs "$REPO" "$PREV" "${GITHUB_REF_NAME#v}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The registry entry points at the npm package, so it follows the npm publish.
+  mcp-registry:
+    needs: npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC proves this is numbererikson/shinobi
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      # Pinned release, verified against its signature before it runs.
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Authenticate to MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server.json to MCP Registry
+        run: ./mcp-publisher publish

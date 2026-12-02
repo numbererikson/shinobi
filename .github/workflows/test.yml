@@ -1,0 +1,72 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# JS actions run on Node 24 (the Node 20 action runtime is deprecated; GitHub
+# flips the default on 2026-06-16). Opting in explicitly silences the warning.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # onnxruntime-node (under the optional @huggingface/transformers) downloads
+  # CUDA 12 binaries from NuGet on linux-x64 in its install script. Shinobi
+  # embeds on the CPU and needs none of them; when that download stalls, npm
+  # silently drops the whole optional package and the embedding tests fail.
+  ONNXRUNTIME_NODE_INSTALL: skip
+
+jobs:
+  node:
+    name: test (${{ matrix.node }})
+    runs-on: ubuntu-latest
+    # 22: the oldest supported Node (npm installs); 24: the Docker image.
+    strategy:
+      # Report every Node version; do not cancel the others when one fails.
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: 'npm'
+
+      - name: Install dependencies (triggers prepare → dashboard-spa install + build)
+        run: npm ci
+
+      # A public repository: no e-mail addresses, personal folders, real host
+      # names or credentials in any tracked file.
+      - name: Nothing private in the tree
+        run: npm run check:private
+
+      - name: Unit tests (vitest)
+        run: npm run test:vitest
+
+      - name: Smoke — direct tool invocation
+        run: npm run smoke:tools
+
+      - name: Smoke — MCP stdio transport
+        run: npm run smoke:mcp
+
+      - name: Smoke — MCP streamable HTTP transport
+        run: npm run smoke:mcp-http
+
+      - name: Smoke — dashboard HTTP endpoints
+        run: npm run smoke:dashboard
+
+  # Branch protection requires one check named "test": it passes only when
+  # every Node version above passed.
+  test:
+    needs: node
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.node.result }}" = success

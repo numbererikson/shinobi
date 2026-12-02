@@ -1,0 +1,26 @@
+{
+  "name": "shinobi",
+  "displayName": "Shinobi",
+  "version": "0.19.0",
+  "description": "Persistent memory for coding agents: tasks, decisions and dead ends over MCP, your working rules at the start of every session, and past failures the moment they become relevant.",
+  "author": { "name": "Tomislav Krizan" },
+  "homepage": "https://shinobi-apps.com/shinobi",
+  "repository": "https://github.com/numbererikson/shinobi",
+  "license": "MIT",
+  "keywords": ["mcp", "memory", "tasks", "decisions", "dead-ends"],
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "Shinobi server URL",
+      "description": "Where Shinobi runs, without /mcp and without a trailing slash: http://127.0.0.1:8765 for a local `shinobi serve`, or your server, e.g. https://shinobi.example.com",
+      "default": "http://127.0.0.1:8765",
+      "required": true
+    },
+    "token": {
+      "type": "string",
+      "title": "Token",
+      "description": "An agent token of your server, created for this machine: dashboard → Settings → Agent tokens, or `shinobi token create <name>` on the server. It starts with shinobi_agent_ and opens the MCP endpoint and the hooks only. The dashboard token works too, but an agent needs no more than an agent token. Leave empty for a local server on 127.0.0.1 without a token.",
+      "sensitive": true
+    }
+  }
+}

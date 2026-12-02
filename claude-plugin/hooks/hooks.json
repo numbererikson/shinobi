@@ -1,0 +1,17 @@
+{
+  "description": "Shinobi: your working rules at session start, related dead ends on each prompt and after each file edit.",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/shinobi-hook.mjs\"", "timeout": 5 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/shinobi-hook.mjs\"", "timeout": 5 }] }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/shinobi-hook.mjs\"", "timeout": 5 }]
+      }
+    ]
+  }
+}

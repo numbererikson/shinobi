@@ -1,0 +1,26 @@
+version: 2
+updates:
+  # Bumps the pinned node:24-slim digest in the Dockerfile (security fixes).
+  # Kept monthly: every bump makes the next upgrade a full image download.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # A new Node major is a deliberate upgrade, not a monthly bump: it needs
+      # an LTS line and a better-sqlite3 with prebuilt binaries for its ABI
+      # (the slim image has no compiler for `npm rebuild`). The PR test job
+      # does not build the image, so a broken major bump would only fail at
+      # the next release.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+
+  # Workflows pin every action to a commit; this proposes the bumps, grouped
+  # into one pull request a month.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

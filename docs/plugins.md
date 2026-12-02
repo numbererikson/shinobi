@@ -1,0 +1,150 @@
+# Plugins
+
+A plugin is a single `.js` or `.mjs` file that adds MCP tools, dashboard
+pages, scheduled jobs and notifications to Shinobi. This page is about
+installing and managing plugins; writing one is in
+[plugin-development.md](plugin-development.md).
+
+> A plugin runs inside the Shinobi process with full access to the database
+> and to everything that process can reach. Install only code you trust.
+
+## Where plugins live
+
+One directory: `<config dir>/plugins` (`~/.shinobi/plugins`, or
+`/data/plugins` in the Docker image). `SHINOBI_PLUGINS_DIR` points it
+somewhere else. Every `.js` and `.mjs` file in that directory is a plugin;
+subdirectories and other files are ignored. Nothing is loaded from the
+project an MCP client starts Shinobi in.
+
+## When they are loaded
+
+Plugins are loaded once, when a process that serves MCP tools starts:
+
+| Process | Loads plugins |
+|---|---|
+| `shinobi mcp` (stdio; one per session of your MCP client) | yes: tools only. Pages need the dashboard, and schedules do not run here. |
+| `shinobi serve` (and the Docker image) | yes: tools, pages, schedules, notifications |
+| `shinobi dashboard` | no (unless `SHINOBI_MCP_HTTP=on`) |
+
+After adding, changing or removing a file, start a new session in your MCP
+client (stdio) or restart `shinobi serve`.
+
+## Install by hand
+
+Copy the file into the plugins directory and restart as above.
+
+## Install from the dashboard
+
+Dashboard → **Plugins** → **Plugins on this server**:
+
+- **Catalog**: a list of known plugins with an **Install** button each, and
+  the version the catalog offers. The catalog is a JSON file; the default is
+  `catalog.json` in the `numbererikson/shinobi-plugin-example` repository,
+  and `SHINOBI_PLUGIN_CATALOG_URL` points at another one.
+- **Install from URL**: paste a link to one `.mjs` or `.js` file.
+- **Check for updates / Update / Remove** for each installed file. An update
+  is shown with both versions, for example `1.0.0 → 1.1.0`. Removing a file
+  keeps the data the plugin stored.
+- **Restart now**: appears after a change. In Docker, Shinobi exits and the
+  container's restart policy starts it again with the plugins loaded.
+  Elsewhere, restart it yourself (or set `SHINOBI_SUPERVISED=1` if your
+  service manager restarts it).
+
+Installing needs the dashboard token when authentication is on (an agent
+token cannot install plugins).
+
+### What is checked on install
+
+- **The address.** `https://` only; plain `http://` is accepted for
+  `localhost`. The same holds for every redirect on the way (at most five).
+- **The size.** A plugin file is read up to 2 MB, a catalog up to 1 MB;
+  anything larger is refused.
+- **The catalog's hash.** A catalog entry can name the SHA-256 of its file.
+  A file installed from that address must have exactly that hash. If it does
+  not, nothing is written and the install fails with "… does not match the
+  catalog". Right after a plugin's release the address and the catalog can
+  disagree for a few minutes; if it stays that way, do not install the file.
+- **That it is a module.** A file without an `export` is refused.
+
+For each installed file Shinobi records the address, the SHA-256 of what it
+downloaded and, for a catalog plugin, the version (`.sources.json` in the
+plugins directory).
+
+A link that is not in the catalog has no version and no expected hash: the
+file is installed as downloaded. The same happens when the catalog cannot be
+read at that moment. During installs the catalog is read again at most once
+a minute.
+
+### How updates are found
+
+- **A catalog plugin** (an entry that names a hash) has an update when the
+  catalog names a different hash than the installed file has. Nothing is
+  downloaded for the check.
+- **Any other file installed from an address** is downloaded and compared
+  with what was installed from that address.
+
+None of this reviews the code: a plugin is not audited or sandboxed, and a
+catalog is a list of addresses, not an endorsement.
+
+## See what is loaded
+
+- **Plugins** page → **Loaded at last startup**: every plugin the server
+  process found, the tools it registered and any load error. Under
+  `shinobi dashboard` this list is empty, because that process loads none.
+- **Settings & modules** → **Modules**: each loaded plugin is a module you
+  can switch off. Its tools then leave the tool list, its pages leave the
+  sidebar, its schedules stop and its notifications are not sent. Its data
+  is kept.
+- In an MCP client, a plugin's tools appear as `plugin_*`.
+
+A plugin that fails to load does not affect the built-in tools.
+
+## A minimal plugin
+
+```js
+// ~/.shinobi/plugins/echo.mjs
+export default function register(registry, api) {
+  registry.registerTool({
+    name: 'plugin_echo',
+    description: 'Echoes its input back.',
+    inputSchema: {
+      type: 'object',
+      properties: { message: { type: 'string' } },
+      required: ['message'],
+      additionalProperties: false,
+    },
+    handler: (args) => ({ echoed: args.message }),
+  });
+}
+```
+
+Tool names must start with `plugin_`. The full interface (`registry.state`,
+pages, schedules, notifications, the morning brief) is in
+[plugin-development.md](plugin-development.md).
+
+## Sharing a plugin
+
+Publish the single file at an `https://` address, for example a file in a
+public git repository opened through its raw link. Others install it with
+**Install from URL**.
+
+To offer several plugins with versions and hashes, publish a catalog and
+give people its address for `SHINOBI_PLUGIN_CATALOG_URL`:
+[plugin-development.md](plugin-development.md#publishing-your-own-catalog).
+
+## HTTP API
+
+Used by the dashboard, behind the same authentication:
+
+| Method | Path | Body | Purpose |
+|---|---|---|---|
+| GET | `/api/plugins` | | Plugins loaded by this process |
+| GET | `/api/plugins/files` | | Files in the plugins directory with their version, whether a restart is needed |
+| GET | `/api/plugins/catalog` | | The catalog: offered version and hash, what is installed, whether an update is available |
+| POST | `/api/plugins/install-url` | `{ "url": "https://…" }` | Download and install one file; `400` with the reason when it is refused |
+| GET | `/api/plugins/updates` | | For each installed file: is there an update, installed and available version |
+| POST | `/api/plugins/update` | `{ "file": "name.mjs" }` | Download the file again from its address |
+| DELETE | `/api/plugins/files/:file` | | Remove a file |
+| POST | `/api/system/restart` | | Exit so the supervisor restarts the server (Docker, or `SHINOBI_SUPERVISED=1`) |
+| GET | `/api/modules` | | Modules and whether each is on |
+| POST | `/api/modules/toggle` | `{ "id": "…", "enabled": false }` | Switch a module on or off |

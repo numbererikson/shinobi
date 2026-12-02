@@ -1,0 +1,83 @@
+name: Bug report
+description: Something doesn't work as expected.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: A clear and concise description of what the bug is.
+      placeholder: Tell us what you saw
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected to happen
+      placeholder: Tell us what you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps if possible. Include any commands or input that triggered it.
+      placeholder: |
+        1. Ran `shinobi ...`
+        2. Opened the dashboard
+        3. Clicked X
+        4. Saw Y instead of Z
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Shinobi version
+      description: "The output of `shinobi --version`, or the Docker image tag. From a source checkout: `git log -1 --oneline`."
+      placeholder: e.g. 0.18.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How is Shinobi running?
+      options:
+        - Started by the MCP client (stdio, `shinobi mcp`)
+        - "`shinobi dashboard`"
+        - "`shinobi serve`"
+        - Docker image
+        - Claude Code plugin (hooks)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Windows
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: node
+    attributes:
+      label: Node version
+      description: "`node --version`"
+      placeholder: e.g. v22.0.0
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs / output
+      description: Paste any error output from the terminal or dashboard. Remove tokens and keys first.
+      render: shell
