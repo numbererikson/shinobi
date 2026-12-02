@@ -3,21 +3,23 @@ name: release
 # One release, one run. Publishing the GitHub Release creates the `v*` tag,
 # and this workflow then:
 #   test          the full suite, on the tagged commit
-#   image         builds the image and runs it: starts, reports healthy, answers
-#   npm           publishes @shinobiapps/shinobi with a provenance statement
+#   image         signs in to Docker Hub, builds the image and runs it:
+#                 starts, reports healthy, answers
+#   npm           publishes @shinobiapps/shinobi (trusted publishing)
 #   docker        pushes the image (version + latest), multi-arch
 #   mcp-registry  publishes server.json to the official MCP Registry
-# npm and docker both wait for `test` and `image`: a release whose tests fail
-# or whose container does not start ships nothing, instead of an image
-# without its npm package or the other way round.
+# One after the other, so a release ships everything or nothing: tests that
+# fail, a container that does not start or a Docker Hub token that no longer
+# works stop it before npm; the image is pushed only after the npm package
+# is out.
 #
-# Secrets: NPM_TOKEN (npm automation token), DOCKERHUB_USERNAME and
-# DOCKERHUB_TOKEN (Read/Write). The MCP Registry step needs none (GitHub OIDC).
-#
-# To drop NPM_TOKEN: configure a trusted publisher for the package on
-# npmjs.com (repository numbererikson/shinobi, workflow filename release.yml),
-# then delete the NODE_AUTH_TOKEN line and the --provenance flag below
-# (provenance is then automatic).
+# npm: no token. The package's trusted publisher on npmjs.com names this
+# repository and this file (numbererikson/shinobi, release.yml, with direct
+# `npm publish` allowed); npm takes the run's OIDC identity and adds the
+# provenance statement by itself. Renaming this file means changing that
+# setting too.
+# Secrets: DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (Read & Write). The MCP
+# Registry step needs none (GitHub OIDC).
 
 on:
   push:
@@ -70,6 +72,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # The credentials the last job pushes with, tried first: an expired
+      # Docker Hub token must stop the release here, not after npm is out.
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
@@ -110,7 +119,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      id-token: write # provenance statement (and trusted publishing, once configured)
+      id-token: write # the OIDC identity npm's trusted publisher checks
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -120,15 +129,23 @@ jobs:
           cache: 'npm'
           registry-url: 'https://registry.npmjs.org'
 
+      # Trusted publishing needs npm 11.5.1 or newer; an older one would fail
+      # later with a message about a missing token.
+      - name: npm is new enough for trusted publishing
+        run: |
+          have="$(npm --version)"
+          if [ "$(printf '%s\n' 11.5.1 "$have" | sort -V | head -n 1)" != "11.5.1" ]; then
+            echo "npm $have is older than 11.5.1" >&2
+            exit 1
+          fi
+
       - run: npm ci
 
       - name: Publish to npm
-        run: npm publish --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish
 
   docker:
-    needs: [test, image]
+    needs: [test, image, npm]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

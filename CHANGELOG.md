@@ -154,9 +154,10 @@ features nobody used are gone.
   Escape, every field has a label, a decision shows its full rationale,
   statuses read as words, and destructive actions ask first. The dashboard is
   type-checked as part of the build.
-- **One release workflow** (`release.yml`): tests, then npm (with a
-  provenance statement), the Docker image and the MCP Registry entry. The
-  image is no longer pushed when the tests fail. Actions are pinned to
+- **One release workflow** (`release.yml`): tests, then npm, then the Docker
+  image and the MCP Registry entry, one after the other, so a release ships
+  everything or nothing. npm is published through trusted publishing (no
+  token; the provenance statement comes with it). Actions are pinned to
   commits and updated by Dependabot.
 - **Nothing private in the repository**: `npm run check:private` (CI,
   `npm test`, and a pre-commit hook) fails on e-mail addresses, personal
