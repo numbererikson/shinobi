@@ -112,6 +112,7 @@ import { scheduleEmbeddingMaintenance } from '../services/embedding/background.j
 import { reviewDeadEnd, scheduleSuggestionPurge, type ReviewAction } from '../services/dead-ends/suggest.js';
 import { clientKeyOf, createRateLimiter, mcpRateLimiter } from '../lib/rate-limit.js';
 import { securityHeaders } from './security-headers.js';
+import { cacheControl } from './cache-control.js';
 
 export interface StartDashboardOptions {
   port?: number;
@@ -176,6 +177,10 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
   // On every response, the refusals below included: the dashboard loads only
   // its own scripts, is never framed, and sends no referrer to other sites.
   app.use('*', securityHeaders());
+
+  // And every response says who may keep a copy: a CDN in front must never
+  // hold the service worker of the previous release or a file behind the sign-in.
+  app.use('*', cacheControl());
 
   // Before anything else looks at the request: a rebound host name or a
   // cross-site form must never reach a route, with or without auth.

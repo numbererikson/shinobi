@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.1] — 2026-12-02
+
+### Upgrade notes
+
+- **Behind Cloudflare or another CDN**, purge its copy of `/sw.js` once
+  after this upgrade (or wait two hours). The copy it holds was stored
+  before the server said otherwise, and until it is gone devices keep the
+  previous service worker: notifications arrive, but are not confirmed as
+  shown.
+
+### Fixed
+
+- **A CDN in front of Shinobi no longer keeps what it must not.** Every
+  response now says who may store it: nothing by default (API answers, the
+  page, the service worker, the sign-in pages), the bundle only in the
+  browser of the signed-in owner, the icons and the manifest publicly for a
+  day. Without that, a CDN that caches by file extension went on serving the
+  previous release's service worker for hours after an upgrade, and answered
+  the dashboard's static files from its own copy without the sign-in.
+
+### Changed
+
+- The release workflow waits until npm serves the new version before it
+  publishes the MCP Registry entry (the registry looks the version up).
+
 ## [0.19.0] — 2026-12-02
 
 Hardening and a smaller surface: stricter request checks, a signed session

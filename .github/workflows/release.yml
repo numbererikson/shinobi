@@ -229,6 +229,23 @@ jobs:
           tar xzf "$archive" mcp-publisher
           rm -f "$archive" "$archive.sigstore.json"
 
+      # The registry looks the version up on npm before it accepts the entry,
+      # and npm needs a moment to serve a version it has just taken: without
+      # this wait the 0.19.0 release failed here and had to be run again.
+      - name: Wait until npm serves this version
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          for i in $(seq 1 30); do
+            if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+              echo "npm serves $name@$version"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "npm does not serve $name@$version after 5 minutes" >&2
+          exit 1
+
       - name: Authenticate to MCP Registry
         run: ./mcp-publisher login github-oidc
 

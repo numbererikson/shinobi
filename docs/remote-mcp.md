@@ -149,6 +149,14 @@ If the browser reports that the host name cannot be resolved, the route was
 not saved (the tunnel shows no routes) or the domain is not active on
 Cloudflare yet.
 
+Cloudflare (like any CDN) keeps copies of files unless the server says
+otherwise. Shinobi says it on every response: nothing is stored, except the
+bundle (only in the browser of the signed-in owner) and the icons. A server
+older than 0.19.1 did not, so Cloudflare may still hold the previous
+service worker, `/sw.js`, for up to two hours after the upgrade to 0.19.1.
+Purge that one address once (Cloudflare → Caching → Configuration → Purge
+Cache → Custom Purge) or wait; until then devices keep the old worker.
+
 To require a Cloudflare login before anyone even reaches the sign-in page,
 add Cloudflare Access: [cloudflare-access.md](cloudflare-access.md).
 
