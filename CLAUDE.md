@@ -115,11 +115,14 @@ Each smoke script works in its own throwaway directory
   Release; its `v*` tag (must equal the `package.json` version) runs
   `.github/workflows/release.yml`: `test` (full suite on the tagged commit)
   and `image` (builds the image and runs it: the CLI starts, the container
-  reports healthy, one MCP call is answered), then `npm` (publish with a
-  provenance statement) and `docker` (Docker Hub image, `latest` + version,
-  amd64 and arm64), then `mcp-registry` (`server.json` to the MCP Registry).
-  Nothing is published when `test` or `image` fails. Agents never push tags
-  or create releases themselves.
+  reports healthy, one MCP call is answered; it also signs in to Docker Hub,
+  so a dead token stops the release there), then `npm` (trusted publishing:
+  no token, the package's trusted publisher on npmjs.com names this
+  repository and `release.yml`), then `docker` (Docker Hub image, `latest` +
+  version, amd64 and arm64) and `mcp-registry` (`server.json` to the MCP
+  Registry). Nothing is published when `test` or `image` fails, and the image
+  is pushed only after npm. Agents never push tags or create releases
+  themselves.
 - A server is updated by pulling the new image after a release
   (`docker compose pull && docker compose up -d`, see `docs/remote-mcp.md`).
 - The `test` workflow runs on the runner's Node (22 and 24) and does **not**
