@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Sign out works behind a tunnel or reverse proxy.** A proxy forwards a
+  POST without a body as a chunked request, and on the routes that limit the
+  body size (sign-in, sign-out, OAuth, the GitHub webhook, the notification
+  receipt) such a request ended in "Internal Server Error". Sign out did
+  nothing, and a device's confirmation that it showed a notification never
+  arrived, so 0.19.0 behind a tunnel reported every notification as
+  unconfirmed.
 - **A CDN in front of Shinobi no longer keeps what it must not.** Every
   response now says who may store it: nothing by default (API answers, the
   page, the service worker, the sign-in pages), the bundle only in the
