@@ -84,6 +84,14 @@ curl http://127.0.0.1:8765/health   # {"ok":true,"version":"…"}
   on the Docker volume `shinobi-data` (mounted at `/data`, which is the
   config directory inside the image). Recreating or upgrading the container
   does not touch them. Removing the volume removes everything.
+- Inside the container Shinobi runs as the account `shinobi` (uid 10001),
+  not as root, and the volume belongs to that account. Run commands in the
+  container as that account too: `docker exec --user shinobi shinobi …`.
+  Shinobi's own commands (`node dist/cli.js …`) switch to it by themselves.
+  Anything else run as root (git, a shell writing into `/data`) creates
+  files that are root's until the next start of the container hands them
+  over: git refuses to work in a repository of another account, and
+  Shinobi cannot read a file only its owner may read.
 
 ### Without Compose
 
@@ -97,6 +105,11 @@ docker run -d --name shinobi --restart unless-stopped \
 
 The image carries its own health check (the same probe `compose.yaml` uses),
 so `docker ps` shows `(healthy)` for a container started this way too.
+
+A folder of the host instead of the volume (`-v /srv/shinobi:/data`) is
+handed to uid 10001 when the container starts. To keep it owned by your own
+account, add `--user "$(id -u):$(id -g)"`: Shinobi then runs as you and
+changes no owner.
 
 ### Without Docker
 
@@ -241,7 +254,7 @@ touching the others.
 - Or in a terminal on the machine that runs the server. On a Docker install:
 
   ```bash
-  docker exec shinobi node dist/cli.js token create "Work laptop"
+  docker exec --user shinobi shinobi node dist/cli.js token create "Work laptop"
   ```
 
   Without Docker: `shinobi token create "Work laptop"`.
@@ -396,6 +409,11 @@ Pending database migrations run when the new version starts. Before it
 applies them, Shinobi copies the database file next to itself as
 `shinobi.db.pre-migrate-<timestamp>` and keeps the last three copies.
 
+At every start, Shinobi also hands whatever on the volume is not yet the
+account `shinobi`'s to it. After an upgrade from an image older than 0.20.0,
+which ran as root, that is everything; `docker compose logs shinobi` says how
+many files changed hands.
+
 Optional: upgrade every night at 04:17 (the container is recreated only when
 the image changed):
 
@@ -422,16 +440,16 @@ token at the prompt; it is not echoed):
 ```bash
 read -s -p "GitHub token: " PAT; echo
 printf 'https://x-access-token:%s@github.com\n' "$PAT" \
-  | docker exec -i shinobi sh -c 'umask 077 && cat > /data/git-credentials'
+  | docker exec -i --user shinobi shinobi sh -c 'umask 077 && cat > /data/git-credentials'
 unset PAT
-docker exec shinobi git -c credential.helper='store --file=/data/git-credentials' \
+docker exec --user shinobi shinobi git -c credential.helper='store --file=/data/git-credentials' \
   clone https://github.com/YOUR_USER/shinobi-sync.git /data/sync
-docker exec shinobi git -C /data/sync config credential.helper 'store --file=/data/git-credentials'
-docker exec shinobi git -C /data/sync config user.name "shinobi-server"
-docker exec shinobi git -C /data/sync config user.email "shinobi@localhost"
-docker exec shinobi node dist/cli.js sync init /data/sync
-docker exec shinobi node dist/cli.js sync push
-docker exec shinobi git -C /data/sync remote get-url origin   # the plain address, no token in it
+docker exec --user shinobi shinobi git -C /data/sync config credential.helper 'store --file=/data/git-credentials'
+docker exec --user shinobi shinobi git -C /data/sync config user.name "shinobi-server"
+docker exec --user shinobi shinobi git -C /data/sync config user.email "shinobi@localhost"
+docker exec --user shinobi shinobi node dist/cli.js sync init /data/sync
+docker exec --user shinobi shinobi node dist/cli.js sync push
+docker exec --user shinobi shinobi git -C /data/sync remote get-url origin   # the plain address, no token in it
 ```
 
 The token is kept in one file, `/data/git-credentials`, readable by its
@@ -445,9 +463,9 @@ If the repository was set up with the token inside its address
 `unset` lines above, then
 
 ```bash
-docker exec shinobi git -C /data/sync remote set-url origin https://github.com/YOUR_USER/shinobi-sync.git
-docker exec shinobi git -C /data/sync config credential.helper 'store --file=/data/git-credentials'
-docker exec shinobi node dist/cli.js sync push
+docker exec --user shinobi shinobi git -C /data/sync remote set-url origin https://github.com/YOUR_USER/shinobi-sync.git
+docker exec --user shinobi shinobi git -C /data/sync config credential.helper 'store --file=/data/git-credentials'
+docker exec --user shinobi shinobi node dist/cli.js sync push
 ```
 
 `sync init <path> [branch]` records the repository and branch (default
@@ -480,7 +498,7 @@ On a new server, bring Shinobi up as in [Run the server](#run-the-server)
 and including `sync init` (not `sync push`), then:
 
 ```bash
-docker exec shinobi node dist/cli.js sync pull
+docker exec --user shinobi shinobi node dist/cli.js sync pull
 docker restart shinobi
 ```
 
@@ -498,12 +516,12 @@ stopped:
 
 ```bash
 docker compose stop shinobi
-docker run --rm -v shinobi-data:/data --entrypoint sh shinobiapps/shinobi:latest \
+docker run --rm --user shinobi -v shinobi-data:/data --entrypoint sh shinobiapps/shinobi:latest \
   -c 'cd /data/sync && git log --format="%h %ad %s" --date=iso -10 -- shinobi.db'
-docker run --rm -v shinobi-data:/data --entrypoint sh shinobiapps/shinobi:latest \
+docker run --rm --user shinobi -v shinobi-data:/data --entrypoint sh shinobiapps/shinobi:latest \
   -c 'cd /data/sync && git show <commit>:shinobi.db > /data/shinobi.db && rm -f /data/shinobi.db-wal /data/shinobi.db-shm'
 docker compose start shinobi
-docker exec shinobi node dist/cli.js sync push   # make it the latest snapshot again
+docker exec --user shinobi shinobi node dist/cli.js sync push   # make it the latest snapshot again
 ```
 
 Try a restore once before you depend on it: restore into a second volume

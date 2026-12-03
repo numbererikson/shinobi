@@ -115,8 +115,9 @@ Each smoke script works in its own throwaway directory
   Release; its `v*` tag (must equal the `package.json` version) runs
   `.github/workflows/release.yml`: `test` (full suite on the tagged commit)
   and `image` (builds the image and runs it: the CLI starts, the container
-  reports healthy, one MCP call is answered; it also signs in to Docker Hub,
-  so a dead token stops the release there), then `npm` (trusted publishing:
+  reports healthy, the server is not root, one MCP call is answered; it also
+  signs in to Docker Hub, so a dead token stops the release there), then
+  `npm` (trusted publishing:
   no token, the package's trusted publisher on npmjs.com names this
   repository and `release.yml`), then `docker` (Docker Hub image, `latest` +
   version, amd64 and arm64) and `mcp-registry` (`server.json` to the MCP
@@ -129,10 +130,17 @@ Each smoke script works in its own throwaway directory
   build the Docker image. `docker-build` does, for pull requests and pushes
   to `main` touching the `Dockerfile`, `.dockerignore`, `package*.json` or
   `src/services/embedding/`, and when started by hand (amd64 only: it builds
-  the image, checks that the container reports healthy and embeds a text
-  inside it). The image has its own `HEALTHCHECK`, the same probe
+  the image, checks that the container reports healthy, embeds a text inside
+  it, and runs as the account `shinobi`, also on a volume an older image
+  left to root). The image has its own `HEALTHCHECK`, the same probe
   `compose.yaml` uses. The arm64 image is first built at release by the
   `docker` job.
+- **The container never runs Shinobi as root.** It starts as root only so
+  that `src/lib/run-as.ts` (imported first by `cli.ts`) can hand `/data` to
+  `SHINOBI_RUN_AS` (`shinobi`, uid 10001) and switch to it. Keep the startup
+  module the first import of `cli.ts` and free of Shinobi imports
+  (`run-as.test.ts` checks it); a command in docs runs with
+  `docker exec --user shinobi`.
 
 ## Constraints (learned the hard way)
 

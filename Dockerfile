@@ -6,6 +6,8 @@
 #
 # The SQLite database AND installed plugins live in /data — always mount a
 # volume there or every restart wipes your project memory and any plugins.
+# Shinobi runs as the account `shinobi` (uid 10001): give `docker exec`
+# `--user shinobi` for commands other than Shinobi's own.
 # See docs/remote-mcp.md for the full deployment guide.
 
 # Base image pinned by digest (multi-arch index), same in every stage.
@@ -65,12 +67,23 @@ ENV NODE_ENV=production \
     SHINOBI_CONFIG_DIR=/data \
     SHINOBI_DB_PATH=/data/shinobi.db \
     SHINOBI_PLUGINS_DIR=/data/plugins \
-    SHINOBI_DASHBOARD_PORT=8765
+    SHINOBI_DASHBOARD_PORT=8765 \
+    SHINOBI_RUN_AS=shinobi
 # git powers `shinobi sync` (DB snapshot push/pull to a private repo) —
 # without it the sync feature is dead inside the container.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git ca-certificates \
   && rm -rf /var/lib/apt/lists/*
+# Shinobi runs as this account, never as root. The container starts as root
+# only so that Shinobi can hand /data to it (a volume from an older image is
+# root's) and switch to it before anything else runs (src/lib/run-as.ts):
+# the server, plugins, git, and a CLI command from a plain `docker exec`.
+# Not the base image's `node` (uid 1000): on many hosts 1000 is the first
+# account, and that one is often allowed to use Docker. The code in /app stays
+# root's, so the account cannot change what it runs.
+RUN groupadd --system --gid 10001 shinobi \
+  && useradd --system --uid 10001 --gid shinobi --home-dir /home/shinobi --create-home --shell /usr/sbin/nologin shinobi \
+  && install -d -o shinobi -g shinobi /data
 WORKDIR /app
 
 COPY --from=prod-deps /app/node_modules node_modules
