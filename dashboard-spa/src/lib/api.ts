@@ -195,6 +195,16 @@ export function getUnfiledCount(): Promise<UnfiledCounts> {
   return jsonFetch<UnfiledCounts>('/api/unfiled/count');
 }
 
+/** Give an unfiled task a project (archived ones too). */
+export function moveSubtaskToProject(id: number, projectId: number): Promise<{ ok: boolean; subtask: Subtask | null }> {
+  return jsonFetch(`/api/subtasks/${id}`, { method: 'PATCH', body: JSON.stringify({ project_id: projectId }) });
+}
+
+/** Give an unfiled note a project (archived ones too). */
+export function moveNoteToProject(id: number, projectId: number): Promise<{ ok: boolean; note: Note | null }> {
+  return jsonFetch(`/api/notes/${id}`, { method: 'PATCH', body: JSON.stringify({ project_id: projectId }) });
+}
+
 export interface RecallResult {
   query: string;
   projects: Project[];

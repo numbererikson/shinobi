@@ -9,7 +9,7 @@ import { recordActivity } from '../models/activity.js';
 import { logDeadEnd } from '../models/dead_ends.js';
 import { logDecision, updateDecisionStatus } from '../models/decisions.js';
 import { addNote } from '../models/notes.js';
-import { createProject } from '../models/projects.js';
+import { archiveProject, createProject } from '../models/projects.js';
 import { listSubscriptions, recordSendResult, upsertSubscription } from '../models/push_subscriptions.js';
 import { openSession } from '../models/sessions.js';
 import { createSubtask } from '../models/subtasks.js';
@@ -137,5 +137,49 @@ describe('push devices', () => {
     expect(listed[0]).toMatchObject({ device_label: 'Phone', last_success_at: '2030-01-01 08:00:00', last_error: '403 BadJwtToken' });
     expect(listed[0]).not.toHaveProperty('p256dh');
     expect(listed[0]).not.toHaveProperty('auth');
+  });
+});
+
+describe('giving an unfiled note or task a project', () => {
+  const patch = (path: string, body: unknown) =>
+    app.fetch(
+      new Request(`http://127.0.0.1:8765${path}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  it('moves a note and a task out of Unfiled, into an archived project too', async () => {
+    const finished = createProject({ title: 'Finished' });
+    archiveProject(finished.id);
+    const note = addNote({ body: 'loose note to file' });
+    const task = createSubtask({ title: 'loose task to file' });
+    const before = await get<{ notes: number; subtasks: number }>('/api/unfiled/count');
+
+    const movedNote = await patch(`/api/notes/${note.id}`, { project_id: finished.id });
+    expect(movedNote.status).toBe(200);
+    expect(((await movedNote.json()) as { note: { project_id: number } }).note.project_id).toBe(finished.id);
+    const movedTask = await patch(`/api/subtasks/${task.id}`, { project_id: projectId });
+    expect(((await movedTask.json()) as { ok: boolean; subtask: { project_id: number; status: string } }).subtask).toMatchObject({
+      project_id: projectId,
+      status: 'todo',
+    });
+
+    expect(await get('/api/unfiled/count')).toEqual({ notes: before.notes - 1, subtasks: before.subtasks - 1 });
+    const unfiled = await get<{ notes: { id: number }[]; subtasks: { id: number }[] }>('/api/unfiled');
+    expect(unfiled.notes.some((n) => n.id === note.id) || unfiled.subtasks.some((s) => s.id === task.id)).toBe(false);
+  });
+
+  it('refuses an unknown project, a missing note and a request that changes nothing', async () => {
+    const note = addNote({ body: 'stays loose' });
+    expect((await patch(`/api/notes/${note.id}`, { project_id: 999999 })).status).toBe(400);
+    expect((await patch(`/api/notes/${note.id}`, { project_id: 'one' })).status).toBe(400);
+    expect((await patch('/api/notes/999999', { project_id: projectId })).status).toBe(404);
+    expect((await patch(`/api/notes/${note.id}`, {})).status).toBe(400);
+    expect((await patch('/api/subtasks/1', { project_id: 999999 })).status).toBe(400);
+    expect((await patch('/api/subtasks/1', {})).status).toBe(400);
+    // The board's own change, the status, still works.
+    expect(((await (await patch('/api/subtasks/1', { status: 'in_progress' })).json()) as { ok: boolean }).ok).toBe(true);
   });
 });

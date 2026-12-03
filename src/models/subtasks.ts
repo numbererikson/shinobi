@@ -36,6 +36,8 @@ export interface Subtask
 
 export interface ListSubtasksOptions {
   projectId?: number;
+  /** Only the tasks that belong to no project. */
+  unfiled?: boolean;
   status?: Status;
   sessionId?: string;
 }
@@ -47,6 +49,7 @@ export function listSubtasks(options: ListSubtasksOptions = {}): Subtask[] {
     where.push('project_id = ?');
     params.push(options.projectId);
   }
+  if (options.unfiled) where.push('project_id IS NULL');
   if (options.status) {
     where.push('status = ?');
     params.push(options.status);

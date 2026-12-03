@@ -181,6 +181,30 @@ describe('suggested dead ends', () => {
     expect((await call<{ count: number }>('review_dead_end', { action: 'list', project_id: project.id })).count).toBe(0);
   });
 
+  it('closeout ties a dead end to the files given for it, never to the files the session changed', async () => {
+    const project = await call<{ id: number }>('create_project', { title: 'Closeout files' });
+    const closed = await call<{
+      decisions: { files_touched: string[] | null }[];
+      dead_ends: { files_involved: string[] | null }[];
+      suggested_dead_ends: { files_involved: string[] | null }[];
+    }>('session_closeout', {
+      project_id: project.id,
+      summary: 'replaced polling with a queue',
+      changed_files: ['src/queue.ts'],
+      decisions: [{ summary: 'A queue instead of polling', rationale: 'fewer queries' }],
+      dead_ends: [
+        { attempted_approach: 'Polling every second', failure_reason: 'too many queries', files_involved: ['src/poller.ts'] },
+        { attempted_approach: 'Long polling', failure_reason: 'proxies cut the connection' },
+      ],
+      abandoned: [{ approach: 'A websocket bridge' }],
+    });
+    // A decision explains the work the session did, so it keeps the changed files.
+    expect(closed.decisions[0]?.files_touched).toEqual(['src/queue.ts']);
+    expect(closed.dead_ends[0]?.files_involved).toEqual(['src/poller.ts']);
+    expect(closed.dead_ends[1]?.files_involved ?? []).toEqual([]);
+    expect(closed.suggested_dead_ends[0]?.files_involved ?? []).toEqual([]);
+  });
+
   it('update_project maps GitHub repositories; get_project shows them', async () => {
     const project = await call<{ id: number }>('create_project', { title: 'Repos' });
     const updated = await call<{ repos: string[] }>('update_project', { project_id: project.id, repos: ['https://github.com/Acme/Web.git'] });
@@ -211,6 +235,35 @@ describe('dead ends that may no longer apply', () => {
     const kept = await call<{ dead: { stale_at: string | null; dependencies: unknown } }>('review_dead_end', { action: 'still_applies', id: dead.id });
     expect(kept.dead).toMatchObject({ stale_at: null, dependencies: [{ name: '@scope/driver', spec: '^3.0.0' }, { name: 'node', spec: null }] });
     await expect(call('log_dead_end', { project_id: project.id, attempted_approach: 'a', failure_reason: 'b', dependencies: ['bad name@1'] })).rejects.toThrow(/not a dependency name/);
+  });
+});
+
+describe('notes and tasks without a project', () => {
+  it('list_notes and list_tasks list only them with unfiled; update_note and update_subtask file them', async () => {
+    const project = await call<{ id: number }>('create_project', { title: 'Filing' });
+    const note = await call<{ id: number }>('add_note', { body: 'a loose note to file' });
+    const task = await call<{ id: number }>('create_task', { title: 'a loose task to file' });
+
+    const notes = await call<{ id: number; project_id: number | null }[]>('list_notes', { unfiled: true });
+    expect(notes.map((n) => n.id)).toContain(note.id);
+    expect(notes.every((n) => n.project_id === null)).toBe(true);
+    const tasks = await call<{ id: number; project_id: number | null }[]>('list_tasks', { unfiled: true });
+    expect(tasks.map((t) => t.id)).toContain(task.id);
+    expect(tasks.every((t) => t.project_id === null)).toBe(true);
+
+    expect(await call('update_note', { note_id: note.id, project_id: project.id })).toMatchObject({
+      project_id: project.id,
+      body: 'a loose note to file',
+    });
+    await call('update_subtask', { subtask_id: task.id, project_id: project.id });
+    expect((await call<{ id: number }[]>('list_notes', { unfiled: true })).map((n) => n.id)).not.toContain(note.id);
+    expect((await call<{ id: number }[]>('list_tasks', { unfiled: true })).map((t) => t.id)).not.toContain(task.id);
+    expect((await call<{ id: number }[]>('list_notes', { project_id: project.id })).map((n) => n.id)).toEqual([note.id]);
+
+    expect(await call('update_note', { note_id: note.id, tags: ['filed'] })).toMatchObject({ project_id: project.id, tags: ['filed'] });
+    await expect(call('update_note', { note_id: note.id, project_id: 999999 })).rejects.toThrow(/project 999999 not found/);
+    await expect(call('update_note', { note_id: 999999, project_id: project.id })).rejects.toThrow(/note 999999 not found/);
+    await expect(call('update_note', { note_id: note.id })).rejects.toThrow(/nothing to change/);
   });
 });
 

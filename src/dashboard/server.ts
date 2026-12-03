@@ -22,7 +22,7 @@ import { listActivity } from '../models/activity.js';
 import { getContext } from '../models/context.js';
 import { listDeadEnds } from '../models/dead_ends.js';
 import { listDecisions, updateDecisionStatus, type DecisionStatus } from '../models/decisions.js';
-import { listNotes } from '../models/notes.js';
+import { getNote, listNotes, updateNote } from '../models/notes.js';
 import { getLatestPlan, listPlanVersions } from '../models/plans.js';
 import {
   archiveProject,
@@ -35,7 +35,7 @@ import {
   type Priority,
   type Status,
 } from '../models/projects.js';
-import { listSubtasks, listUnfiledSubtasks, getSubtask, updateSubtask, type Subtask } from '../models/subtasks.js';
+import { listSubtasks, listUnfiledSubtasks, getSubtask, updateSubtask } from '../models/subtasks.js';
 import { countSessions, projectRowCounts, unfiledCounts } from '../models/row_counts.js';
 import { createAgentToken, listAgentTokens, revokeAgentToken } from '../models/agent_tokens.js';
 import { getSession, getProjectTimeStats, getTaskTimeStats, listSessions } from '../models/sessions.js';
@@ -336,17 +336,62 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     }
   });
 
+  // The board changes a task's status; the Unfiled page gives a task a project.
   app.patch('/api/subtasks/:id', async (c) => {
     const id = Number(c.req.param('id'));
-    const body = await c.req.json<Partial<Subtask>>();
-    if (typeof body.status === 'string') {
-      if (!isOneOf(STATUS_VALUES, body.status)) {
+    const body = await c.req.json<{ status?: unknown; project_id?: unknown }>();
+    const patch: { status?: Status; project_id?: number } = {};
+    if (body.status !== undefined) {
+      if (typeof body.status !== 'string' || !isOneOf(STATUS_VALUES, body.status)) {
         return c.json({ ok: false, error: 'invalid status' }, 400);
       }
-      const updated = updateSubtask(id, { status: body.status as Status });
-      return c.json({ ok: updated !== null, subtask: updated });
+      patch.status = body.status as Status;
     }
-    return c.json({ ok: false, error: 'no recognized fields' }, 400);
+    if (body.project_id !== undefined) {
+      if (typeof body.project_id !== 'number' || !Number.isInteger(body.project_id) || !getProject(body.project_id)) {
+        return c.json({ ok: false, error: 'unknown project' }, 400);
+      }
+      patch.project_id = body.project_id;
+    }
+    if (patch.status === undefined && patch.project_id === undefined) {
+      return c.json({ ok: false, error: 'no recognized fields' }, 400);
+    }
+    const before = getSubtask(id);
+    const updated = updateSubtask(id, patch);
+    if (updated && before && patch.project_id !== undefined && before.project_id !== patch.project_id) {
+      recordActivity({
+        project_id: patch.project_id,
+        action_type: 'update_subtask',
+        action_details: `moved from ${before.project_id === null ? 'no project' : `project ${before.project_id}`}`,
+        entity_type: 'subtask',
+        entity_id: id,
+      });
+    }
+    return c.json({ ok: updated !== null, subtask: updated });
+  });
+
+  // A note saved without a project (a voice note, a note an agent added
+  // outside any project) gets one on the Unfiled page.
+  app.patch('/api/notes/:id', async (c) => {
+    const id = Number(c.req.param('id'));
+    const body = await c.req.json<{ project_id?: unknown }>();
+    if (body.project_id === undefined) return c.json({ ok: false, error: 'no recognized fields' }, 400);
+    if (typeof body.project_id !== 'number' || !Number.isInteger(body.project_id) || !getProject(body.project_id)) {
+      return c.json({ ok: false, error: 'unknown project' }, 400);
+    }
+    const before = getNote(id);
+    if (!before) return c.json({ ok: false, error: 'not found' }, 404);
+    const note = updateNote(id, { project_id: body.project_id });
+    if (before.project_id !== body.project_id) {
+      recordActivity({
+        project_id: body.project_id,
+        action_type: 'update_note',
+        action_details: `moved from ${before.project_id === null ? 'no project' : `project ${before.project_id}`}`,
+        entity_type: 'note',
+        entity_id: id,
+      });
+    }
+    return c.json({ ok: true, note });
   });
 
   app.patch('/api/decisions/:id/status', async (c) => {

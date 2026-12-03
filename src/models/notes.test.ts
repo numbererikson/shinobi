@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { applyPendingMigrations } from '../lib/migrations.js';
 import { closeDb } from '../lib/db.js';
 import { createProject } from './projects.js';
-import { addNote, deleteNote, getNote, listNotes, searchNotes } from './notes.js';
+import { addNote, deleteNote, getNote, listNotes, searchNotes, updateNote } from './notes.js';
 
 let tmp: string;
 let projectId: number;
@@ -35,5 +35,21 @@ describe('deleteNote', () => {
     expect(searchNotes('zebra', projectId).map((n) => n.id)).toEqual([keep.id]);
 
     expect(deleteNote(gone.id)).toBe(false);
+  });
+});
+
+describe('updateNote', () => {
+  it('gives a note a project and new tags, keeps the body and its search entry, and is null for a missing note', () => {
+    const loose = addNote({ body: 'loose giraffe note' });
+    expect(loose.project_id).toBeNull();
+    expect(listNotes({ projectId: null }).map((n) => n.id)).toContain(loose.id);
+
+    const moved = updateNote(loose.id, { project_id: projectId, tags: ['filed'] });
+    expect(moved).toMatchObject({ id: loose.id, project_id: projectId, body: 'loose giraffe note', tags: ['filed'] });
+    expect(listNotes({ projectId: null }).map((n) => n.id)).not.toContain(loose.id);
+    expect(searchNotes('giraffe', projectId).map((n) => n.id)).toEqual([loose.id]);
+
+    expect(updateNote(loose.id, {})).toMatchObject({ project_id: projectId, tags: ['filed'] });
+    expect(updateNote(999999, { project_id: projectId })).toBeNull();
   });
 });

@@ -229,6 +229,16 @@ if (!noteDel.deleted) throw new Error('delete_note did not delete');
 const notesAfter = (await call('list_notes', { project_id: created.id })) as unknown[];
 if (notesAfter.length !== notes.length) throw new Error(`delete_note left ${notesAfter.length} notes, expected ${notes.length}`);
 console.log('delete_note ok');
+const looseNote = (await call('add_note', { body: 'a note saved without a project' })) as { id: number };
+if (!((await call('list_notes', { unfiled: true })) as { id: number }[]).some((n) => n.id === looseNote.id)) {
+  throw new Error('list_notes unfiled did not list the note without a project');
+}
+const filed = (await call('update_note', { note_id: looseNote.id, project_id: created.id })) as { project_id: number };
+if (filed.project_id !== created.id) throw new Error('update_note did not give the note its project');
+if (((await call('list_notes', { unfiled: true })) as { id: number }[]).some((n) => n.id === looseNote.id)) {
+  throw new Error('a filed note is still listed as unfiled');
+}
+console.log('update_note ok');
 
 await call('update_context', {
   project_id: created.id,
