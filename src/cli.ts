@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// First, before any other module runs: in the Docker image this hands the data
+// directory to the account SHINOBI_RUN_AS names and becomes it (lib/run-as.ts).
+import './lib/run-as-startup.js';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { argv, env, exit, stderr, stdout } from 'node:process';

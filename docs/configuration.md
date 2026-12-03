@@ -50,6 +50,7 @@ last 10).
 | `SHINOBI_DB_PATH` | `<config dir>/shinobi.db` | The SQLite database file. The directory is created if missing. |
 | `SHINOBI_MIGRATIONS_DIR` | `<package>/migrations` | Where the SQL migrations are read from. For development. |
 | `SHINOBI_DIGESTS_DIR` | `<config dir>/digests` | Where `shinobi digest` and the automatic weekly digest write their Markdown files. |
+| `SHINOBI_RUN_AS` | — | An account Shinobi switches to when it starts as root: it first hands the directories above to that account (never a system directory or the one with Shinobi's code), then becomes it, before anything else runs. Nothing happens when Shinobi does not start as root. The Docker image sets `shinobi` (uid 10001). Read from the environment only, not from the settings file. |
 
 ## Server
 

@@ -4,9 +4,10 @@ name: docker-build
 # a change that breaks the image (a base-image bump, a native dependency, the
 # Dockerfile itself) would only fail at the next release. This builds the
 # image for changes that can break it and checks it inside a container: the
-# CLI starts, the server reports healthy and the built-in embedding model
-# loads and embeds. It can also be started by hand before a release
-# (`gh workflow run docker-build.yml`).
+# CLI starts, the server reports healthy, the built-in embedding model loads
+# and embeds, and Shinobi runs as the account `shinobi`, not as root, also on
+# a volume an older image left to root. It can also be started by hand before
+# a release (`gh workflow run docker-build.yml`).
 
 on:
   pull_request:
@@ -92,6 +93,52 @@ jobs:
           done
           docker inspect --format '{{json .State.Health}}' shinobi-ci
           exit 1
+
+      # Shinobi runs as the account `shinobi` (uid 10001), never as root. The
+      # container starts as root only to hand /data to it and switch: on a new
+      # volume, on a volume an image before 0.20.0 left to root, and for a CLI
+      # command from a plain `docker exec`, which starts as root as well.
+      - name: Runs as shinobi, also on a volume an older image left to root
+        run: |
+          set -euo pipefail
+          trap 'docker logs shinobi-upgraded 2>&1 | tail -n 50 || true' ERR
+          ids_of_pid1() { docker exec "$1" awk '/^(Uid|Gid):/ {print $2, $3, $4, $5}' /proc/1/status | xargs; }
+          test "$(ids_of_pid1 shinobi-ci)" = "10001 10001 10001 10001 10001 10001 10001 10001"
+
+          docker volume create shinobi-old > /dev/null
+          docker run --rm -e SHINOBI_RUN_AS= -v shinobi-old:/data shinobi:pr sh -c '
+            set -e
+            node dist/cli.js migrate > /dev/null
+            mkdir -p /data/plugins /data/sync/.git
+            printf "https://x-access-token:not-a-token@github.com\n" > /data/git-credentials
+            chmod 600 /data/git-credentials
+            chown -R 0:0 /data
+            ln -s /etc /data/etc-link'
+          test -z "$(docker run --rm -e SHINOBI_RUN_AS= -v shinobi-old:/data shinobi:pr find /data -user shinobi)"
+
+          docker run -d --name shinobi-upgraded -p 127.0.0.1:8766:8765 -v shinobi-old:/data \
+            -e SHINOBI_DASHBOARD_TOKEN=ci-token -e SHINOBI_EMBED_PROVIDER=none shinobi:pr
+          for i in $(seq 1 60); do
+            [ "$(docker inspect --format '{{.State.Health.Status}}' shinobi-upgraded)" = "healthy" ] && break
+            sleep 2
+          done
+          test "$(docker inspect --format '{{.State.Health.Status}}' shinobi-upgraded)" = "healthy"
+          docker logs shinobi-upgraded 2>&1 | grep 'handed .* to shinobi (uid 10001)'
+          test "$(ids_of_pid1 shinobi-upgraded)" = "10001 10001 10001 10001 10001 10001 10001 10001"
+          # Nothing on the volume is root's any more, and the link was not followed.
+          test -z "$(docker exec shinobi-upgraded find /data ! -user shinobi)"
+          test "$(docker exec shinobi-upgraded stat -c %u /etc)" = "0"
+
+          # A CLI command from a plain `docker exec` (root) writes as shinobi.
+          docker exec shinobi-upgraded node dist/cli.js digest > /dev/null
+          test -n "$(docker exec shinobi-upgraded find /data/digests -name '*.md' -user shinobi)"
+          test -z "$(docker exec shinobi-upgraded find /data ! -user shinobi)"
+
+          # The server reads and writes the database root wrote.
+          curl -fsS http://127.0.0.1:8766/mcp \
+            -H 'authorization: Bearer ci-token' -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_project","arguments":{"title":"upgraded"}}}' \
+            | jq -e '.result.content[0].text | fromjson | .id == 1' > /dev/null
 
       # A release only bumps Shinobi's version. Rebuild with a bumped version and
       # check that every layer up to node_modules stays identical, so servers

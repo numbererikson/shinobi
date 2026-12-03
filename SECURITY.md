@@ -165,11 +165,21 @@ These are properties of the tool, not vulnerabilities:
   `shinobi sync` snapshot contains the whole database: keep that repository
   private. Agent tokens and OAuth tokens are in the database as hashes only.
 
-### Known limits
+### The Docker image
 
-- **The container process runs as root.** The Docker image does not switch
-  to an unprivileged user; one is planned. The documented setup gives the
-  container no extra privileges and mounts only its data volume.
+- **Shinobi does not run as root.** It runs as the account `shinobi`
+  (uid 10001). The container starts as root only so that Shinobi can hand
+  its data directory `/data` to that account and switch to it before
+  anything else runs: the server, its plugins, git for `shinobi sync` and a
+  CLI command started with `docker exec` all run as `shinobi`. The code in
+  `/app` stays root's, so the account cannot change what it runs. The
+  account is not the base image's `node` (uid 1000), which on many hosts is
+  the first account and may be allowed to use Docker.
+- **A host folder mounted at `/data`** is handed to uid 10001 as well. To
+  keep such a folder yours, start the container with `--user <uid>:<gid>`:
+  Shinobi then runs as that account and changes no owner.
+- The documented setup gives the container no extra privileges and mounts
+  only its data volume.
 
 ### The Claude Code hook
 

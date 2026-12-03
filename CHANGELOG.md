@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- **The Docker image runs Shinobi as the account `shinobi` (uid 10001).**
+  Upgrade as always (`docker compose pull && docker compose up -d`): the
+  first start hands everything on the `shinobi-data` volume to that account,
+  and `docker compose logs shinobi` says how many files changed hands.
+- **Run commands in the container with `--user shinobi`**
+  (`docker exec --user shinobi shinobi git -C /data/sync …`). Shinobi's own
+  commands (`node dist/cli.js …`) switch by themselves. Anything else run as
+  root writes files that stay root's until the next start: git refuses a
+  repository of another account, and Shinobi cannot read a file only its
+  owner may read (the git credentials, `remember.key`).
+- **A host folder mounted at `/data`** (instead of a volume) is handed to
+  uid 10001 as well. To keep it yours, start the container with
+  `--user "$(id -u):$(id -g)"`.
+
+### Security
+
+- **The container no longer runs Shinobi as root.** It starts as root only
+  so that Shinobi can hand `/data` to the account `shinobi` and switch to it
+  before anything else runs: the server, plugins, git and CLI commands from
+  `docker exec` run as that account, and the code in `/app` stays root's.
+  The account is not the base image's `node` (uid 1000), which on many hosts
+  is the first account and may be allowed to use Docker. `SHINOBI_RUN_AS`
+  names the account. `docker-build` and the release check that the server
+  is not root, also on a volume an older image left to root.
+
 ## [0.19.1] — 2026-12-02
 
 ### Upgrade notes
