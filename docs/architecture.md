@@ -74,7 +74,7 @@ session and a server work on the same file at the same time.
 MCP client ──stdio──▶ shinobi mcp                    MCP client ──HTTPS──▶ proxy ──▶ shinobi serve
                        │                                                            │
                        ├─ applyPendingMigrations()                                  ├─ (once, at start) same three steps
-                       ├─ registerBuiltins()        45 tools                        │
+                       ├─ registerBuiltins()        46 tools                        │
                        ├─ loadDiscoveredPlugins()   files in the plugins directory  └─ POST /mcp → new Server + transport
                        │                                                                           per request (stateless)
                        └─ ListTools → tools of enabled modules

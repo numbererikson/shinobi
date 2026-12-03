@@ -45,11 +45,13 @@ function coerceCreateInput(raw: Record<string, unknown>, index = 0): CreateSubta
 export const subtaskTools: ShinobiTool[] = [
   {
     name: 'list_tasks',
-    description: 'List subtasks. Filter by project_id, status, or claude session id.',
+    description:
+      'List subtasks. Filter by project_id, status, or claude session id; unfiled: true lists only the tasks that belong to no project (give one a project with update_subtask).',
     inputSchema: {
       type: 'object',
       properties: {
         project_id: { type: 'integer' },
+        unfiled: { type: 'boolean', description: 'Only the tasks that belong to no project.' },
         status: { type: 'string', enum: [...STATUS_ENUM] },
         session_id: { type: 'string' },
       },
@@ -58,6 +60,7 @@ export const subtaskTools: ShinobiTool[] = [
     handler: (args) =>
       listSubtasks({
         projectId: getNumber(args, 'project_id'),
+        unfiled: getBoolean(args, 'unfiled') === true,
         status: getString(args, 'status') as Status | undefined,
         sessionId: getString(args, 'session_id'),
       }),

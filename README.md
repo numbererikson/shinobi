@@ -248,7 +248,7 @@ for example `claude -p "$SHINOBI_TASK_PROMPT"`; the task is passed in
 `SHINOBI_TASK_ID`, `SHINOBI_TASK_TITLE` and `SHINOBI_TASK_PROMPT`. Without
 that variable they only print what they would run.
 
-## MCP tools (45)
+## MCP tools (46)
 
 | Group | Tools |
 |---|---|
@@ -256,7 +256,7 @@ that variable they only print what they would run.
 | Tasks | list_tasks, get_task, create_task, bulk_create_tasks, update_subtask, delete_subtask, claim_task, complete_task, next_task |
 | Decisions | log_decision, decisions_for_file, update_decision_status |
 | Dead ends | log_dead_end, check_dead_ends, update_dead_end, review_dead_end |
-| Notes | add_note, list_notes, delete_note |
+| Notes | add_note, list_notes, update_note, delete_note |
 | Plans | save_plan, get_plan |
 | Context | get_context, update_context, get_conventions, update_conventions |
 | Recall | recall |
@@ -287,8 +287,10 @@ curl -H "X-Shinobi-Token: $SHINOBI_DASHBOARD_TOKEN"      http://127.0.0.1:8765/a
 - MCP clients and the Claude Code hook use an agent token instead. It is
   refused (`403`) on the dashboard and its API.
 - Notes and tasks that were saved without a project are listed on the
-  **Unfiled** page (`/unfiled`); its link appears in the sidebar when there
-  are any.
+  **Unfiled** page (`/unfiled`), where each can be given a project; its link
+  appears in the sidebar when there are any. Agents list them with
+  `list_notes` / `list_tasks` and `unfiled: true`, and file them with
+  `update_note` / `update_subtask`.
 
 `/health` answers without a token. A token is never accepted in a URL. The
 full rules: [docs/configuration.md](docs/configuration.md#authentication).

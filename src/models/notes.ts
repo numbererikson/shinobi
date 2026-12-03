@@ -53,6 +53,35 @@ export function addNote(input: AddNoteInput): Note {
   return created;
 }
 
+export interface UpdateNoteInput {
+  /** The project the note belongs to from now on. */
+  project_id?: number;
+  /** Replaces the tags. */
+  tags?: string[];
+}
+
+/**
+ * Give a note a project (an unfiled one, or a note filed in the wrong place)
+ * or new tags. The body stays as it is, and with it the note's search entry
+ * and embedding. Null when there is no such note.
+ */
+export function updateNote(id: number, patch: UpdateNoteInput): Note | null {
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (patch.project_id !== undefined) {
+    sets.push('project_id = ?');
+    params.push(patch.project_id);
+  }
+  if (patch.tags !== undefined) {
+    sets.push('tags = ?');
+    params.push(stringifyOrNull(patch.tags));
+  }
+  if (sets.length > 0) {
+    getDb().prepare(`UPDATE notes SET ${sets.join(', ')} WHERE id = ?`).run(...params, id);
+  }
+  return getNote(id);
+}
+
 /** Permanently delete a note. The FTS index row goes with it (trigger). */
 export function deleteNote(id: number): boolean {
   const r = getDb().prepare('DELETE FROM notes WHERE id = ?').run(id);

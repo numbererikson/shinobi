@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-03
+
+### Added
+
+- **A note or task without a project gets one on the Unfiled page.** Each
+  row has a project picker (archived projects too) and a Move button; the
+  row then leaves the page, and the count in the sidebar follows.
+  `PATCH /api/notes/:id` and `PATCH /api/subtasks/:id` take `project_id`.
+- **Agents find and file them too.** `list_notes` and `list_tasks` take
+  `unfiled: true` and list only what belongs to no project. The new tool
+  `update_note` gives a note a project or replaces its tags (46 tools);
+  `update_subtask` already moves a task.
+
+### Fixed
+
+- **A dead end from `session_closeout` is tied only to the files given for
+  it.** A dead end or an abandoned approach without its own
+  `files_involved` took every file the session changed, so the dead-end hook
+  brought it up while editing the very work that replaced it. Decisions
+  still take the changed files: they explain that work.
+
 ## [0.20.0] — 2026-12-03
 
 ### Upgrade notes

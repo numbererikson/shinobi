@@ -212,7 +212,11 @@ export const workflowTools: ShinobiTool[] = [
             properties: {
               attempted_approach: { type: 'string' },
               failure_reason: { type: 'string' },
-              files_involved: { type: 'array', items: { type: 'string' } },
+              files_involved: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'The files this approach touched. Left out: none (changed_files are not used: they are usually what replaced it).',
+              },
               never_retry: { type: 'boolean' },
               dependencies: { type: 'array', items: { type: 'string' }, description: 'name@version it depends on' },
             },
@@ -227,7 +231,11 @@ export const workflowTools: ShinobiTool[] = [
             properties: {
               approach: { type: 'string' },
               reason: { type: 'string', description: 'Why it was dropped, as far as known.' },
-              files_involved: { type: 'array', items: { type: 'string' } },
+              files_involved: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'The files this approach touched. Left out: none (changed_files are not used).',
+              },
             },
             required: ['approach'],
           },
@@ -328,7 +336,10 @@ export const workflowTools: ShinobiTool[] = [
           project_id: projectId,
           attempted_approach: requiredString(row, 'attempted_approach'),
           failure_reason: requiredString(row, 'failure_reason'),
-          files_involved: optionalStringArray(row, 'files_involved') ?? changedFiles,
+          // Only the files given for this approach: what the session changed is
+          // usually what replaced it, and a dead end tied to those files would
+          // warn against the work that succeeded.
+          files_involved: optionalStringArray(row, 'files_involved') ?? [],
           never_retry: row['never_retry'] === true,
           claude_session_id: sessionId,
           dependencies: (optionalStringArray(row, 'dependencies') ?? []).map(parseDependency),
@@ -352,7 +363,7 @@ export const workflowTools: ShinobiTool[] = [
           project_id: projectId,
           attempted_approach: requiredString(row, 'approach'),
           failure_reason: reason ?? 'Abandoned during a session; the reason was not recorded. Confirm it with the reason, or dismiss it.',
-          files_involved: optionalStringArray(row, 'files_involved') ?? changedFiles,
+          files_involved: optionalStringArray(row, 'files_involved') ?? [],
           claude_session_id: sessionId,
           evidence: reason ? `Abandoned in a session: ${reason}` : 'Abandoned in a session.',
           source: 'closeout',

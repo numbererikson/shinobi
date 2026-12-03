@@ -70,7 +70,7 @@ Restart your editor or MCP client.
 
 If the server does not appear, run the command from `.mcp.json` yourself
 (`"/path/to/node" "/path/to/dist/cli.js" mcp`): it prints
-`shinobi mcp: server ready (45 tools)` when it starts correctly, or the
+`shinobi mcp: server ready (46 tools)` when it starts correctly, or the
 error. Stop it with Ctrl+C.
 
 ## 4. Tell the agent to use it
