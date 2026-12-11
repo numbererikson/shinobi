@@ -5,7 +5,8 @@ import { join } from 'node:path';
 
 // The push service is replaced: `answers` says what it replies per endpoint.
 const answers = new Map<string, number>();
-const sent: Array<{ endpoint: string; options: unknown; payload: { title: string; receipt?: string } }> = [];
+type Declarative = { web_push: number; notification: { title: string; body: string; navigate: string; tag?: string } };
+const sent: Array<{ endpoint: string; options: unknown; payload: { title: string; receipt?: string } & Partial<Declarative> }> = [];
 
 vi.mock('web-push', () => ({
   default: {
@@ -26,7 +27,7 @@ import { listNotifications } from '../../models/notifications.js';
 import { confirmReceipt } from '../../models/push_receipts.js';
 import { deleteSubscription, listSubscriptions, upsertSubscription } from '../../models/push_subscriptions.js';
 import { systemStatus } from '../../server/tools/system.js';
-import { sendPushToAll } from './web-push.js';
+import { declarativeMessage, sendPushToAll } from './web-push.js';
 
 const PHONE = 'https://push.example.com/send/phone';
 const LAPTOP = 'https://push.example.com/send/laptop';
@@ -59,7 +60,7 @@ type Status = {
     silent_devices: number;
     last_accepted_at: string | null;
     last_shown_at: string | null;
-    recent: Array<{ title: string; devices_accepted: number | null; devices_total: number | null; devices_shown: number | null }>;
+    recent: Array<{ title: string; devices_accepted: number | null; devices_total: number | null; devices_confirming: number | null; devices_shown: number | null }>;
   };
 };
 
@@ -218,6 +219,78 @@ describe('a device confirms what it showed', () => {
     expect(deleteSubscription(phone.id)).toBe(true);
     expect(getDb().prepare('SELECT COUNT(*) AS n FROM push_receipts').get()).toEqual({ n: 0 });
     expect(confirmReceipt(receiptOf('One'))).toBe(false);
+  });
+});
+
+describe('a device that shows notifications by itself', () => {
+  const ORIGIN = 'https://shinobi.example.com';
+  const subscribeIphone = () => upsertSubscription({ endpoint: PHONE, p256dh: 'key', auth: 'secret', declarative_origin: ORIGIN });
+  const device = (endpoint = PHONE) => listSubscriptions().find((s) => s.endpoint === endpoint)!;
+  const to = (endpoint: string) => sent.find((s) => s.endpoint === endpoint)!.payload;
+  const receipts = () => (getDb().prepare('SELECT COUNT(*) AS n FROM push_receipts').get() as { n: number }).n;
+
+  it('gets a declarative message that opens its inbox entry, with nothing to confirm', async () => {
+    subscribeIphone();
+    await sendPushToAll({ title: 'Morning brief', body: 'All good', tag: 'morning-brief', url: '/projects', actions: [{ action: 'x', title: 'X' }] });
+    // Nothing besides: a member Safari does not accept would make it a classic push again.
+    expect(to(PHONE)).toEqual({
+      web_push: 8030,
+      notification: { title: 'Morning brief', body: 'All good', navigate: `${ORIGIN}/inbox#n${latest().id}`, tag: 'morning-brief' },
+    });
+    expect(sent[0]!.options).toEqual({ TTL: 6 * 60 * 60, urgency: 'high' });
+    expect(receipts()).toBe(0);
+    expect(device()).toMatchObject({ unconfirmed_count: 0, last_error: null });
+  });
+
+  it('leaves the other devices as they are, and counts only those that can confirm', async () => {
+    subscribeIphone();
+    subscribe(LAPTOP);
+    await sendPushToAll({ title: 'Both', body: 'x' });
+    expect(to(LAPTOP)).toMatchObject({ title: 'Both', url: `/inbox#n${latest().id}` });
+    expect(to(LAPTOP)).not.toHaveProperty('web_push');
+    expect(latest()).toMatchObject({ devices_total: 2, devices_accepted: 2, devices_confirming: 1, devices_shown: null });
+    expect(confirmReceipt(to(LAPTOP).receipt!)).toBe(true);
+    expect(latest()).toMatchObject({ devices_confirming: 1, devices_shown: 1 });
+  });
+
+  it('is never reported as silent, and "shown" is unknown instead of zero', async () => {
+    subscribeIphone();
+    for (const title of ['One', 'Two', 'Three', 'Four']) await sendPushToAll({ title, body: 'x' });
+    const status = systemStatus() as unknown as Status;
+    expect(status.push.silent_devices).toBe(0);
+    expect(status.problems.filter((p) => p.startsWith('Device '))).toEqual([]);
+    expect(status.push.recent[0]).toMatchObject({ title: 'Four', devices_accepted: 1, devices_confirming: 0, devices_shown: null });
+
+    // Refused is refused, whoever shows it.
+    answers.set(PHONE, 403);
+    await sendPushToAll({ title: 'Refused', body: 'x' });
+    expect(latest()).toMatchObject({ devices_accepted: 0, devices_confirming: 0 });
+    expect(device()).toMatchObject({ last_error: '403 TestRefusal' });
+  });
+
+  it('stops owing what it had not confirmed when it starts to show them by itself', async () => {
+    subscribe(PHONE);
+    await sendPushToAll({ title: 'Classic', body: 'x' });
+    expect(device()).toMatchObject({ unconfirmed_count: 1, declarative_origin: null });
+    subscribeIphone();
+    expect(device()).toMatchObject({ unconfirmed_count: 0, declarative_origin: ORIGIN });
+    expect(receipts()).toBe(0);
+  });
+
+  it('stays one until its dashboard says otherwise', () => {
+    subscribeIphone();
+    // The service worker renews a subscription without knowing: same device, new address.
+    expect(upsertSubscription({ endpoint: LAPTOP, p256dh: 'k', auth: 'a', replaces: PHONE })).toMatchObject({ declarative_origin: ORIGIN });
+    expect(upsertSubscription({ endpoint: LAPTOP, p256dh: 'k', auth: 'a' })).toMatchObject({ declarative_origin: ORIGIN });
+    expect(upsertSubscription({ endpoint: LAPTOP, p256dh: 'k', auth: 'a', declarative_origin: null })).toMatchObject({ declarative_origin: null });
+  });
+
+  it('only ever opens the dashboard', () => {
+    const opens = (url?: string) => (declarativeMessage({ title: 't', body: 'b', ...(url === undefined ? {} : { url }) }, ORIGIN) as unknown as Declarative).notification.navigate;
+    expect(opens('/inbox#n7')).toBe(`${ORIGIN}/inbox#n7`);
+    for (const url of [undefined, 'https://elsewhere.example.com/x', '//elsewhere.example.com', '/\\elsewhere.example.com', 'javascript:alert(1)', 'http://[']) {
+      expect(opens(url), String(url)).toBe(`${ORIGIN}/inbox`);
+    }
   });
 });
 

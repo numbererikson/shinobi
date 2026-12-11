@@ -27,6 +27,7 @@ import { Telemetry } from './pages/Telemetry';
 import { Unfiled } from './pages/Unfiled';
 import { NotFound } from './pages/NotFound';
 import { RouteError } from './pages/RouteError';
+import { followTappedNotifications } from './lib/tapped-notification';
 
 // A data router, so the root route can carry an errorElement: a page that
 // throws while rendering shows RouteError instead of an empty screen.
@@ -63,6 +64,9 @@ const router = createBrowserRouter(
     </Route>,
   ),
 );
+
+// Outside the components: once per page load, also while the shell still loads.
+followTappedNotifications((path) => void router.navigate(path));
 
 export function App() {
   return <RouterProvider router={router} />;

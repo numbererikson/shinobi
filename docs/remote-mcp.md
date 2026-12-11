@@ -564,11 +564,14 @@ dashboard token.
   permission, or a background worker that cannot run: a private window, full
   storage, blocked site data). Below is the list of all subscribed devices,
   with **Test push** above it: it sends a notification to every subscribed
-  device, from any browser that is signed in. On iOS (16.4 or newer)
+  device, from any browser that is signed in, then waits up to 15 seconds
+  and says on how many of them it was shown (an iPhone does not report it:
+  look at its screen). On iOS (16.4 or newer)
   subscribing works only in the home-screen app, not in a Safari tab.
 - **Inbox.** Every notification the server sends is also kept in the
   dashboard's **Inbox**, with how far it got (see
-  [How far a notification gets](#how-far-a-notification-gets)).
+  [How far a notification gets](#how-far-a-notification-gets)). Tapping a
+  notification opens its entry there, marked.
 - **Approvals.** When an agent calls `request_approval`, subscribed devices
   get a notification. Where the platform supports notification buttons the
   answer can be tapped there; otherwise tapping the notification opens the
@@ -595,21 +598,34 @@ A notification takes three steps, and each one is recorded:
    push carries a one-time token inside its encrypted content, which only
    that device can read; the worker presents it once.
 
+An iPhone or iPad (iOS 18.4 or newer) goes without the third step. iOS
+starts the dashboard's background worker when it sees fit, and until then a
+notification waits unseen, sometimes for hours. So Shinobi sends these
+devices a [Declarative Web Push](https://webkit.org/blog/16535/meet-declarative-web-push/)
+message: iOS puts it on screen by itself and opens its Inbox entry when it
+is tapped. Nothing reports back that it was shown. The server learns that a
+device works this way when the dashboard is opened on it; until then it is
+sent the classic kind.
+
 Where you see it:
 
 - **Inbox**, per notification: "Sent to 2 of 2 devices · shown on 2". When
   ten minutes have passed and no device has confirmed: "· no device has
-  confirmed showing it". When the push services refused it: "Not accepted
+  confirmed showing it". Neither is said about devices that show
+  notifications by themselves: with only those, the line ends after "Sent
+  to 1 of 1 device". When the push services refused it: "Not accepted
   for any of 2 devices". With no device subscribed: "Not pushed: no device
   was subscribed".
 - **Push notifications** page, per device: when the push service last
   accepted a push, when the device last confirmed showing one ("Last shown
-  on the device"), and the latest failure. A device that accepted the last
+  on the device"; a device that shows notifications by itself says so
+  instead), and the latest failure. A device that accepted the last
   three or more notifications over more than six hours and confirmed none is
   marked with a warning.
 - **`system_status`**: for each of the last five pushes how many devices it
-  was sent to, accepted for and shown on; when a push was last accepted and
-  last shown; and a problem line for every device that accepts and confirms
+  was sent to, accepted for and shown on (`devices_confirming` says how many
+  of them can confirm; with none, `devices_shown` is null); when a push was
+  last accepted and last shown; and a problem line for every device that accepts and confirms
   nothing. The morning brief repeats those problem lines on your other
   devices, and the Claude Code hook tells the agent at the start of a
   session (once per incident, at most every 12 hours), so that you hear it
@@ -622,7 +638,8 @@ the server, open the dashboard once on each device.
 Every notification is sent with urgency `high`, and the push service keeps
 it for up to 6 hours for a device that is offline. A notification with the
 same tag as one that is still on screen (the next morning brief, a repeated
-reminder, a second test push) replaces the older one and alerts again.
+reminder, a second test push) replaces the older one and alerts again; on an
+iPhone both stay in the list.
 
 ### What the dashboard repairs by itself
 
@@ -664,7 +681,9 @@ Work through these in order:
    - "Sent to A of M devices · shown on S": it was on the screen of S
      devices. If your phone is one of them, the notification was there;
    - "· no device has confirmed showing it": accepted, and shown nowhere. Go
-     on with step 2.
+     on with step 2;
+   - only "Sent to 1 of 1 device": the device shows notifications by itself
+     and does not report it. Go on with step 5.
 2. **Open the dashboard on the device that got nothing.** That alone repairs
    a dropped subscription, or brings up the bar "This device is not
    receiving Shinobi's notifications." with **Subscribe again**.

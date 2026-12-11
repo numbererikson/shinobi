@@ -7,7 +7,7 @@ context by itself:
 | When | What the agent gets |
 | --- | --- |
 | A session starts, resumes or is compacted (`SessionStart`) | Your working rules for every project (`update_conventions`, or **Conventions** in the dashboard). Also, when a device of yours is sent notifications and confirms showing none, a note that asks the agent to tell you. Nothing when there is neither. |
-| You send a prompt (`UserPromptSubmit`) | Dead ends that share at least two significant words with the prompt, and one in five of its words for longer prompts. Whole words count, plus short endings such as `servers` for `server`. Text the harness injects (system reminders, task and PR notifications, a subagent's report, a local command's output) is ignored. |
+| You send a prompt (`UserPromptSubmit`) | Up to three dead ends that mean nearly the same as the prompt: a closer match than `check_dead_ends` asks for ([cut-offs](embedding-providers.md)). Without an embedding model: those whose approach shares at least two significant words with it, and one in four of its words for longer prompts. Text the harness injects (system reminders, task and PR notifications, a subagent's report, a local command's output) is ignored. |
 | The agent edits a file (`PostToolUse` on Edit/Write/MultiEdit/NotebookEdit) | Dead ends recorded for that file. A bare name such as `README.md` on a dead end matches only that path, not every README. |
 
 Behaviour:
@@ -23,7 +23,9 @@ Behaviour:
   A dead end flagged as possibly outdated (a recorded dependency changed) is
   shown with that note.
 - **Measured.** Every dead-end warning is logged as activity `dead_end_hook`
-  in the project timeline, so you can see how often it fired.
+  in the project timeline, and asks the agent to say once whether it was
+  useful (`update_dead_end` with `helped`). The project's **Dead ends** page
+  shows the last 30 days: how many warnings, how many called useful.
 - **A device that stopped receiving is reported here.** A phone that no
   longer gets notifications cannot be told by a notification. When a device
   accepted three or more notifications over more than six hours and
@@ -186,3 +188,6 @@ update_dead_end { "id": 42, "obsolete": true, "reason": "fixed in node 22" }
 `check_dead_ends` and the hooks then skip it. To see obsolete ones anyway,
 call `check_dead_ends` with `include_obsolete: true`. `obsolete: false` makes
 a dead end active again.
+
+A warning that does not fit the task at hand is a different matter: the dead
+end still applies, so it stays. `helped: false` only counts it.

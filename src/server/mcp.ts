@@ -14,7 +14,7 @@ import { checkToolArgs } from '../lib/validate-args.js';
 import { getPackageVersion } from '../lib/version.js';
 import { loadDiscoveredPlugins } from '../services/plugins/registry.js';
 import { allTools, getTool, registerBuiltins } from './tools/index.js';
-import { disabledModules, isToolEnabled, moduleOfTool } from '../services/modules.js';
+import { DEVELOPMENT, disabledModules, isToolEnabled, moduleOfTool } from '../services/modules.js';
 import { trackEvent } from '../services/telemetry/client.js';
 import { scheduleEmbeddingMaintenance } from '../services/embedding/background.js';
 
@@ -57,9 +57,24 @@ export function visibleTools(opts: McpServerOptions = {}): ReturnType<typeof all
   return allTools().filter((tool) => isToolEnabled(tool.name, disabled) && !excluded.has(moduleOfTool(tool.name)));
 }
 
+/**
+ * How to work with the development tools, handed to the client in the MCP
+ * handshake. A client that passes it on to its agent (Claude Code does) needs
+ * no rules file for Shinobi.
+ */
+const INSTRUCTIONS =
+  "Shinobi is the memory of the user's projects: tasks, decisions with their reasons, and dead ends (approaches that already failed). " +
+  'The rules of the user and of the repository come before these.\n' +
+  '- Starting work on a codebase: find its project with list_projects (brief: true) and call agent_bootstrap. When it has none, offer to create it.\n' +
+  '- Before you implement an approach: check_dead_ends.\n' +
+  '- As you work: claim_task and complete_task; log_decision for a choice somebody may question later; log_dead_end for an approach that failed.\n' +
+  '- When the work is done: session_closeout.\n' +
+  '- When the user wants Shinobi itself to do something new ("make me a plugin that ..."): propose_plugin.';
+
 export function buildMcpServer(info: ServerInfo = serverInfo(), opts: McpServerOptions = {}): Server {
-  const server = new Server(info, { capabilities: { tools: {} } });
   const excluded = new Set(opts.excludeModules ?? []);
+  const development = !excluded.has(DEVELOPMENT) && !disabledModules().has(DEVELOPMENT);
+  const server = new Server(info, { capabilities: { tools: {} }, ...(development ? { instructions: INSTRUCTIONS } : {}) });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     // Tools of switched-off modules (Settings → Modules) and of modules this

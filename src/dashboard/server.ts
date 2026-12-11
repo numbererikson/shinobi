@@ -20,7 +20,7 @@ import {
 } from './auth.js';
 import { listActivity } from '../models/activity.js';
 import { getContext } from '../models/context.js';
-import { listDeadEnds } from '../models/dead_ends.js';
+import { deadEndWarnings, listDeadEnds } from '../models/dead_ends.js';
 import { listDecisions, updateDecisionStatus, type DecisionStatus } from '../models/decisions.js';
 import { getNote, listNotes, updateNote } from '../models/notes.js';
 import { getLatestPlan, listPlanVersions } from '../models/plans.js';
@@ -47,6 +47,7 @@ import { detectAvailableProvider } from '../services/embedding/detect.js';
 import { listLoadedPlugins } from '../services/plugins/state.js';
 import { listPluginPages, renderPluginPage, runPluginPageAction } from '../services/plugins/pages.js';
 import { runPluginPushAction } from '../services/plugins/notify.js';
+import { dismissProposal, installProposal, listProposals } from '../services/plugins/proposals.js';
 import { startPluginScheduler } from '../services/plugins/schedules.js';
 import { registerOAuthRoutes } from './oauth.js';
 import { createRequestGuard } from './request-guard.js';
@@ -93,6 +94,7 @@ import { envPath, KNOWN_SETTINGS, listRedactedSettings, writeEnvPatch } from './
 import {
   deleteSubscription,
   isDeviceId,
+  isWebOrigin,
   listSubscriptions,
   upsertSubscription,
 } from '../models/push_subscriptions.js';
@@ -444,6 +446,7 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
       subtasks: listSubtasks({ projectId: id }),
       decisions: listDecisions({ projectId: id, limit: 500 }),
       dead_ends: listDeadEnds({ projectId: id, limit: 500 }),
+      dead_end_warnings: deadEndWarnings(id),
       notes: listNotes({ projectId: id, limit: 500 }),
       activity: listActivity({ projectId: id, limit: 500 }),
       sessions: listSessions(id, 500),
@@ -796,6 +799,7 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
       device_label?: unknown;
       device_id?: unknown;
       replaces?: unknown;
+      declarative?: unknown;
     };
     try {
       body = await c.req.json();
@@ -811,6 +815,10 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     }
     // Shinobi sends every notification to this address: a push service is always https.
     if (!/^https:\/\/[^\s/]+\//.test(endpoint)) return c.json({ ok: false, error: 'endpoint must be the https address of a push service' }, 400);
+    // The dashboard says whether its browser shows pushes by itself; the
+    // request's own Origin header is the address to open when one is tapped.
+    const origin = c.req.header('Origin');
+    const declarative = typeof body.declarative === 'boolean' ? { declarative_origin: body.declarative && isWebOrigin(origin) ? origin : null } : {};
     const { p256dh: _p256dh, auth: _auth, ...device } = upsertSubscription({
       endpoint,
       p256dh,
@@ -821,6 +829,7 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
       device_id: isDeviceId(body.device_id) ? body.device_id : null,
       // Sent by the service worker when the browser itself replaced the subscription.
       replaces: text(body.replaces, 2048),
+      ...declarative,
     });
     return c.json({ ok: true, subscription: device });
   });
@@ -865,7 +874,7 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     } catch {
       return c.body(null, 204);
     }
-    const out = input && typeof input === 'object' ? handleClaudeCodeHook(input as ClaudeCodeHookInput) : null;
+    const out = input && typeof input === 'object' ? await handleClaudeCodeHook(input as ClaudeCodeHookInput) : null;
     return out ? c.json(out) : c.body(null, 204);
   });
 
@@ -1104,6 +1113,34 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     } catch (err) {
       return c.json({ ok: false, error: errorText(err) }, 400);
     }
+  });
+
+  // Plugins an agent wrote (propose_plugin). Behind the dashboard's own
+  // sign-in: an agent token cannot read, install or dismiss one.
+  app.get('/api/plugins/proposals', (c) => c.json({ proposals: listProposals() }));
+
+  app.post('/api/plugins/proposals/:id/install', async (c) => {
+    let body: { sha256?: unknown };
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'invalid JSON body' }, 400);
+    }
+    // The hash of the code the page showed: what is installed is what was read.
+    if (typeof body.sha256 !== 'string') return c.json({ ok: false, error: 'sha256 required' }, 400);
+    try {
+      const file = installProposal(Number(c.req.param('id')), body.sha256);
+      recordActivity({ action_type: 'plugin_installed', action_details: file.file });
+      return c.json({ ok: true, file, restart_needed: true });
+    } catch (err) {
+      return c.json({ ok: false, error: errorText(err) }, 409);
+    }
+  });
+
+  app.delete('/api/plugins/proposals/:id', (c) => {
+    const dismissed = dismissProposal(Number(c.req.param('id')));
+    if (dismissed) recordActivity({ action_type: 'plugin_dismissed', action_details: dismissed.file });
+    return c.json({ ok: true });
   });
 
   // Exit and let the container's restart policy start a fresh process, which

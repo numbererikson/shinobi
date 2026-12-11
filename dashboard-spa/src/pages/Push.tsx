@@ -9,6 +9,7 @@ import { deletePushSubscription, errorMessage, listPushSubscriptions, sendTestPu
 import { subscriptionLabel } from '../lib/device';
 import { formatDateTime, parseServerTime, timeSince, truncate } from '../lib/format';
 import { PUSH_CHANGED, getPushState, isPushSupported, pushPermission, subscribeThisDevice, unsubscribeThisDevice } from '../lib/push';
+import { CONFIRM_SECONDS, waitForDevices } from '../lib/push-test';
 import { showToast, toastError } from '../lib/toast';
 
 /** A device that took this many pushes without confirming one, for this long, is probably not showing them. */
@@ -33,6 +34,8 @@ type State =
 export function Push() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
+  /** A test push was sent and the devices have not all confirmed it yet. */
+  const [waiting, setWaiting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -60,6 +63,15 @@ export function Push() {
     } catch (e) {
       setState({ kind: 'error', message: errorMessage(e) });
     }
+  }, []);
+
+  // False once the page was left: a test push that is still waiting stops there.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   // True while this page itself subscribes or unsubscribes: it reloads the list when it is done.
@@ -113,8 +125,8 @@ export function Push() {
     try {
       const result = await sendTestPush();
       const dropped = result.pruned_endpoints.length;
-      // "Accepted", not "delivered": the push service took the message. Whether
-      // the device then showed it is something no server is told.
+      // "Accepted", not "shown": the push service took the message. The device
+      // confirms a few seconds later that it showed it.
       showToast(
         result.failed === 0 ? 'ok' : 'err',
         `The push service accepted the test for ${result.succeeded} of ${result.total} device${result.total === 1 ? '' : 's'}.` +
@@ -122,11 +134,34 @@ export function Push() {
           (dropped > 0 ? ` ${dropped} expired subscription${dropped === 1 ? ' was' : 's were'} removed.` : ''),
       );
       await load();
+      if (result.succeeded > 0) void confirmTest();
     } catch (e) {
       toastError('Could not send the test push', e);
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Follow a sent test until the devices have confirmed it, and say how it went. */
+  async function confirmTest() {
+    setWaiting(true);
+    const outcome = await waitForDevices({
+      list: listPushSubscriptions,
+      onRows: (rows) => setState((cur) => (cur.kind === 'ready' ? { ...cur, subscriptions: rows } : cur)),
+      isCurrent: () => mounted.current,
+    });
+    setWaiting(false);
+    if (outcome === null) return;
+    const { shown, missing, unreported } = outcome;
+    const confirming = shown + missing;
+    // No device can confirm: "accepted" above is all there is to say.
+    if (confirming === 0) return;
+    showToast(
+      missing === 0 ? 'ok' : 'err',
+      `The test was shown on ${shown} of ${confirming} device${confirming === 1 ? '' : 's'}.` +
+        (missing > 0 ? ` ${missing} did not confirm it within ${CONFIRM_SECONDS} seconds: it may still arrive.` : '') +
+        (unreported > 0 ? ` ${unreported} more show${unreported === 1 ? 's' : ''} it without confirming.` : ''),
+    );
   }
 
   async function removeSubscription(sub: PushSubscriptionRow, label: string, isThisDevice: boolean) {
@@ -248,16 +283,17 @@ export function Push() {
             size="sm"
             variant="default"
             onClick={() => void test()}
-            disabled={busy || subscriptions.length === 0}
+            disabled={busy || waiting || subscriptions.length === 0}
             title={subscriptions.length === 0 ? 'No device is subscribed yet' : 'Send a test notification to every subscribed device'}
           >
-            <Send className="w-3.5 h-3.5 mr-1 inline" /> Test push
+            <Send className="w-3.5 h-3.5 mr-1 inline" /> {waiting ? 'Waiting for the device…' : 'Test push'}
           </Button>
         </div>
         <p className="text-xs text-text-muted mb-1">
           “Accepted” means the push service took the notification from Shinobi. That is not yet delivery: the push service
           never reports whether the device showed it. A device running this version of the app confirms each notification
-          it shows, which is the “Last shown on the device” time below.
+          it shows, which is the “Last shown on the device” time below. An iPhone or iPad shows notifications by itself and
+          confirms none.
         </p>
         <p className="text-xs text-text-muted mb-3">
           A test that is accepted but does not appear on a device means the device is holding it back (notification permission,
@@ -326,8 +362,11 @@ export function Push() {
                           Latest try failed{s.last_sent_at ? ` ${formatDateTime(s.last_sent_at)}` : ''}: {truncate(s.last_error, 300)}
                         </div>
                       )}
+                      {s.declarative_origin && (
+                        <div className="text-text-muted">Shows notifications by itself, so it does not confirm them.</div>
+                      )}
                       {/* Left out on a server that does not record what devices confirm. */}
-                      {s.last_shown_at !== undefined && (
+                      {s.last_shown_at !== undefined && !s.declarative_origin && (
                         <div>
                           <span className="text-text-muted">Last shown on the device:</span>{' '}
                           {s.last_shown_at ? (

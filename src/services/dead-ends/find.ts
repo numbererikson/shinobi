@@ -6,7 +6,7 @@
 // else is rewritten.
 
 import { hydrate } from '../../models/dead_ends-helpers.js';
-import { fileDeadEnds, fulltextDeadEnds, SUGGESTION_TTL_DAYS, type CheckDeadEndsInput, type DeadEnd, type DeadEndRow } from '../../models/dead_ends.js';
+import { deadEndsForText, fileDeadEnds, fulltextDeadEnds, SUGGESTION_TTL_DAYS, type CheckDeadEndsInput, type DeadEnd, type DeadEndRow } from '../../models/dead_ends.js';
 import { resolveEmbeddingProvider } from '../embedding/factory.js';
 import { semanticSearch } from '../embedding/store.js';
 import { scoresOf, type EmbeddingProvider } from '../embedding/types.js';
@@ -78,6 +78,25 @@ function recencyOf(createdAt: string, now: number): number {
   const t = parseDbTime(createdAt);
   if (!Number.isFinite(t)) return 0;
   return Math.exp(-Math.max(0, now - t) / (365 * DAY_MS));
+}
+
+/**
+ * Confirmed dead ends to bring up unasked, when the user typed `text`. A
+ * prompt is mostly chat, and any of it shares some words with some dead end:
+ * so a warning goes by meaning, with the model's stricter `warn` cut-off.
+ * Without an embedding model it goes by words (deadEndsForText).
+ */
+export async function deadEndsToWarnOf(text: string, options: { limit?: number; provider?: EmbeddingProvider | null } = {}): Promise<DeadEnd[]> {
+  const limit = options.limit ?? 3;
+  const provider = options.provider === undefined ? await resolveEmbeddingProvider() : options.provider;
+  if (!provider) return deadEndsForText(text, limit);
+  const { warn } = scoresOf(provider);
+  // Wider than the limit: obsolete and unconfirmed rows are dropped after the search.
+  const hits = await semanticSearch<DeadEndRow>('dead_ends', text, { provider, limit: 50 });
+  return hits
+    .filter((hit) => hit.score >= warn && hit.row.obsolete_at === null && hit.row.status === 'confirmed')
+    .slice(0, limit)
+    .map((hit) => hydrate(hit.row));
 }
 
 /**

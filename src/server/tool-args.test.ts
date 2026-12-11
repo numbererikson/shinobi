@@ -9,6 +9,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { closeDb, getDb } from '../lib/db.js';
 import { applyPendingMigrations } from '../lib/migrations.js';
 import { createPushActions } from '../models/plugin_push_actions.js';
+import { DEVELOPMENT, setModuleEnabled } from '../services/modules.js';
 import { runPluginPushAction } from '../services/plugins/notify.js';
 import { registerPluginPage, resetPluginPages, runPluginPageAction } from '../services/plugins/pages.js';
 import { recordPlugin, resetPluginState } from '../services/plugins/state.js';
@@ -74,6 +75,31 @@ async function call(name: string, args: unknown): Promise<{ isError: boolean; te
   const result = (await client.callTool({ name, arguments: args as Record<string, unknown> })) as { isError?: boolean; content: Array<{ text: string }> };
   return { isError: result.isError === true, text: result.content[0]?.text ?? '' };
 }
+
+describe('the MCP handshake', () => {
+  const instructionsOf = async (opts?: Parameters<typeof buildMcpServer>[1]): Promise<string | undefined> => {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await buildMcpServer({ name: 'shinobi', version: 'test' }, opts).connect(serverSide);
+    const visitor = new Client({ name: 'visitor', version: '1' });
+    await visitor.connect(clientSide);
+    const text = visitor.getInstructions();
+    await visitor.close();
+    return text;
+  };
+
+  it('tells the agent how to work with the development tools, where it has them', async () => {
+    const text = (await instructionsOf())!;
+    for (const tool of ['list_projects', 'agent_bootstrap', 'check_dead_ends', 'claim_task', 'complete_task', 'log_decision', 'log_dead_end', 'session_closeout', 'propose_plugin']) {
+      expect(text).toContain(tool);
+      expect(getTool(tool), tool).toBeDefined();
+    }
+    expect(text.length).toBeLessThan(1500); // it is in front of the agent all the time
+    expect(await instructionsOf({ excludeModules: [DEVELOPMENT] })).toBeUndefined();
+    setModuleEnabled(DEVELOPMENT, false);
+    expect(await instructionsOf()).toBeUndefined();
+    setModuleEnabled(DEVELOPMENT, true);
+  });
+});
 
 describe('an MCP call', () => {
   it('refuses arguments outside the schema before the handler runs', async () => {

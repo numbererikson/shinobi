@@ -102,14 +102,16 @@ export function systemStatus(now = new Date()): Record<string, unknown> {
   // Three steps, three numbers: a push is sent to every subscribed device
   // (total), a push service takes it (accepted), and the device's own app
   // confirms that the notification was on screen (shown). Only the last one
-  // says that anybody could have seen it.
+  // says that anybody could have seen it. Not every device can confirm
+  // (confirming): with none that can, shown is not known.
   const recent = listNotifications(RECENT_PUSHES).map((n) => ({
     at: n.created_at,
     title: n.title,
     tag: n.tag,
     devices_total: n.devices_total,
     devices_accepted: n.devices_accepted,
-    devices_shown: n.devices_total === null ? null : (n.devices_shown ?? 0),
+    devices_confirming: n.devices_confirming ?? n.devices_accepted,
+    devices_shown: n.devices_total === null || (n.devices_confirming === 0 && n.devices_accepted !== 0) ? null : (n.devices_shown ?? 0),
   }));
   const latestOf = (pick: (s: (typeof subs)[number]) => string | null): string | null =>
     subs.map(pick).filter((t): t is string => t !== null).sort().at(-1) ?? null;

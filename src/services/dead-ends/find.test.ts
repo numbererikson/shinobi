@@ -9,7 +9,7 @@ import { createProject } from '../../models/projects.js';
 import { logDeadEnd, setDeadEndObsolete, suggestDeadEnd } from '../../models/dead_ends.js';
 import { backfillEmbeddings } from '../embedding/store.js';
 import type { EmbeddingProvider } from '../embedding/types.js';
-import { findDeadEnds, SUGGESTED_WEIGHT, WEIGHTS } from './find.js';
+import { deadEndsToWarnOf, findDeadEnds, SUGGESTED_WEIGHT, WEIGHTS } from './find.js';
 
 // Words map to topics, so "iframe" and "embed video" mean the same thing even
 // without a shared word, the way a real model relates them (also across languages).
@@ -19,7 +19,7 @@ const provider: EmbeddingProvider = {
   model: 't1',
   id: 'topics:t1',
   dimensions: 4,
-  scores: { match: 0.5, recall: 0.4 },
+  scores: { match: 0.5, recall: 0.4, warn: 0.9 },
   async embed(text: string) {
     // Only topic words count; a text without any lands on its own axis.
     const v = new Float32Array(4);
@@ -104,6 +104,33 @@ describe('findDeadEnds', () => {
     getDb().prepare("UPDATE dead_ends SET created_at = datetime('now', '-3 years') WHERE id = ?").run(ids.push);
     const r = await findDeadEnds({ approach: 'push safari', projectId, provider: null });
     expect(r.matches[0]!.signals.recency).toBeLessThan(0.1);
+  });
+});
+
+describe('warning unasked', () => {
+  const warned = async (text: string, p: EmbeddingProvider | null = provider) => (await deadEndsToWarnOf(text, { provider: p })).map((d) => d.id);
+
+  it('goes by meaning, for a close match only', async () => {
+    expect(await warned('ugradi videa')).toEqual([ids.iframe]); // no shared word; the obsolete one stays out
+    // About three things at once: near enough to answer a question, not to interrupt.
+    const asked = await findDeadEnds({ approach: 'video docker push', projectId, provider });
+    expect(asked.matches.length).toBeGreaterThan(0);
+    expect(await warned('video docker push')).toEqual([]);
+    expect(await warned('sounds good, go on')).toEqual([]);
+  });
+
+  it('leaves out a suggestion nobody confirmed', async () => {
+    const { dead } = suggestDeadEnd({ project_id: projectId, attempted_approach: 'iframe video', failure_reason: 'x', source: 'closeout' });
+    await backfillEmbeddings({ provider });
+    expect(await warned('ugradi videa')).toEqual([ids.iframe]);
+    getDb().prepare('DELETE FROM dead_ends WHERE id = ?').run(dead.id);
+  });
+
+  it('goes by words when there is no model, and is silent when the model fails', async () => {
+    expect(await warned('docker image bump', null)).toEqual([ids.docker]);
+    expect(await warned('ugradi videa', null)).toEqual([]);
+    const broken: EmbeddingProvider = { ...provider, embed: async () => Promise.reject(new Error('model unavailable')) };
+    expect(await warned('docker node image bump', broken)).toEqual([]);
   });
 });
 

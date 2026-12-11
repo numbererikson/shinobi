@@ -29,6 +29,36 @@ Plugins are loaded once, when a process that serves MCP tools starts:
 After adding, changing or removing a file, start a new session in your MCP
 client (stdio) or restart `shinobi serve`.
 
+## Have your agent write one
+
+Tell the agent what you want, in your own words:
+
+> Make me a Shinobi plugin that counts the glasses of water I drink and
+> reminds me every two hours.
+
+It asks about what is unclear, writes the plugin, tries it, and proposes it
+(the tool `propose_plugin`). You get a notification, and the plugin waits on
+the dashboard's **Plugins** page under **Made for you**, with:
+
+- what it does, and what it touches: where it goes online, whether it reads
+  files or settings on the server, runs on a schedule, sends notifications;
+- the whole code, to read;
+- **Install** and **Dismiss**.
+
+Nothing of it runs before you install it and restart Shinobi. What is
+installed is exactly the code you were shown: if the agent changed it in the
+meantime, the click is refused and the page shows the new one. Only the
+dashboard's owner can install; an agent token cannot.
+
+The list of what it touches is read from the code and can miss something
+that is hidden on purpose. Install only what you asked for, and read the
+code (or have somebody read it) when something on the list surprises you.
+
+To change a plugin later, tell the agent: it reads the current code and
+proposes a new version, which replaces the old one when you install it. A
+plugin from the catalog, from a URL or copied in by hand is never replaced
+this way.
+
 ## Install by hand
 
 Copy the file into the plugins directory and restart as above.

@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { followTappedNotifications, takeTappedPath } from '../../dashboard-spa/src/lib/tapped-notification.js';
 
 // The dashboard's service worker shows every push notification. It also keeps
 // an offline copy of the app, and that part can fail on a real device (storage
@@ -26,13 +27,22 @@ interface Worker {
   subscribed: Array<Record<string, unknown>>;
   opened: string[];
   calls: string[];
+  /** The worker's Cache Storage, which the dashboard shares. */
+  caches: unknown;
+}
+
+/** An open dashboard window, as the worker sees it. */
+interface Window {
+  focus: () => Promise<Window>;
+  navigate: (path: string) => Promise<Window>;
+  postMessage: (message: unknown) => void;
 }
 
 const NEW_ENDPOINT = 'https://push.example.com/send/new';
 /** "AQID" is base64url for the bytes 1, 2, 3. */
 const SERVER_KEY = 'AQID';
 
-function loadWorker(cacheWorks: boolean, fetchStatus: number | 'offline' = 200): Worker {
+function loadWorker(cacheWorks: boolean, fetchStatus: number | 'offline' = 200, windows: Window[] = []): Worker {
   const handlers = new Map<string, Handler>();
   const shown: Worker['shown'] = [];
   const fetched: string[] = [];
@@ -47,7 +57,7 @@ function loadWorker(cacheWorks: boolean, fetchStatus: number | 'offline' = 200):
     match: async (key: string | { url: string }) => store.get(typeof key === 'string' ? key : new URL(key.url).pathname),
     put: async (key: string | { url: string }, value: unknown) => void store.set(typeof key === 'string' ? key : new URL(key.url).pathname, value),
     keys: async () => [],
-    delete: async () => true,
+    delete: async (key: string) => store.delete(key),
   };
   const caches = cacheWorks
     ? { open: async () => cache, keys: async () => ['shinobi-v1'], delete: async () => true, match: cache.match }
@@ -58,7 +68,7 @@ function loadWorker(cacheWorks: boolean, fetchStatus: number | 'offline' = 200):
     location: { origin: ORIGIN },
     clients: {
       claim: async () => void calls.push('claim'),
-      matchAll: async () => [],
+      matchAll: async () => windows,
       openWindow: async (path: string) => void opened.push(path),
     },
     registration: {
@@ -103,7 +113,7 @@ function loadWorker(cacheWorks: boolean, fetchStatus: number | 'offline' = 200):
     await Promise.all(waits);
     return { response };
   };
-  return { dispatch, shown, fetched, requests, subscribed, opened, calls };
+  return { dispatch, shown, fetched, requests, subscribed, opened, calls, caches };
 }
 
 const pushEvent = (payload: unknown) => ({ data: { json: () => payload } });
@@ -246,6 +256,105 @@ describe.each([
     await sw.dispatch('notificationclick', { action: 'plugin:tok123', notification: { close: () => undefined, data: {} } });
     expect(sw.fetched).toEqual(['/api/plugin-actions/tok123']);
     expect(sw.shown.map((n) => n.title)).toEqual(['Answer not sent — open Shinobi']);
+  });
+});
+
+describe('a tapped notification', () => {
+  const tap = (sw: Worker, url: string) => sw.dispatch('notificationclick', { action: '', notification: { close: () => undefined, data: { url } } });
+
+  /** The browser as the dashboard sees it: its address, the worker's cache, and the events it listens to. */
+  function dashboard(caches: unknown, at = '/') {
+    const address = new URL(at, ORIGIN);
+    const listeners = new Map<string, (event: { data?: unknown }) => void>();
+    const listen = { addEventListener: (type: string, fn: (event: { data?: unknown }) => void) => void listeners.set(type, fn) };
+    vi.stubGlobal('caches', caches);
+    vi.stubGlobal('window', { location: address });
+    vi.stubGlobal('document', { ...listen, visibilityState: 'visible' });
+    vi.stubGlobal('navigator', { serviceWorker: listen });
+    const went: string[] = [];
+    const settle = () => new Promise((done) => setTimeout(done, 5));
+    return { went, settle, fire: (type: string, data?: unknown) => listeners.get(type)!({ data }), start: () => followTappedNotifications((path) => void went.push(path)) };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('is found by a dashboard that came up on its start page instead (iPhone)', async () => {
+    const sw = loadWorker(true);
+    await tap(sw, '/inbox#n7');
+    const app = dashboard(sw.caches);
+    app.start();
+    await app.settle();
+    expect(app.went).toEqual(['/inbox#n7']);
+    expect(await takeTappedPath(), 'followed once').toBeNull();
+  });
+
+  it('is found by a dashboard that returns to the front', async () => {
+    const sw = loadWorker(true);
+    const app = dashboard(sw.caches);
+    app.start();
+    await app.settle();
+    expect(app.went).toEqual([]);
+    await tap(sw, '/inbox#n8');
+    app.fire('visibilitychange');
+    await app.settle();
+    expect(app.went).toEqual(['/inbox#n8']);
+  });
+
+  it('is left alone by a dashboard the browser already took there', async () => {
+    const sw = loadWorker(true);
+    await tap(sw, '/inbox#n7');
+    const app = dashboard(sw.caches, '/inbox#n7');
+    app.start();
+    await app.settle();
+    expect(app.went).toEqual([]);
+    expect(await takeTappedPath()).toBeNull();
+  });
+
+  it('is not followed any more after five minutes', async () => {
+    const sw = loadWorker(true);
+    await tap(sw, '/inbox#n7');
+    dashboard(sw.caches);
+    vi.useFakeTimers({ now: Date.now() + 5 * 60 * 1000 + 1000, toFake: ['Date'] });
+    expect(await takeTappedPath()).toBeNull();
+  });
+
+  it.each([['works', true], ['fails on every call', false]])('reaches an open window as a message when the cache %s', async (_label, cacheWorks) => {
+    const messages: unknown[] = [];
+    const win: Window = { focus: async () => win, navigate: async () => Promise.reject(new TypeError('uncontrolled')), postMessage: (m) => void messages.push(m) };
+    const sw = loadWorker(cacheWorks, 200, [win]);
+    await tap(sw, '/inbox#n9');
+    expect(messages).toHaveLength(1);
+    const app = dashboard(sw.caches);
+    app.start();
+    app.fire('message', messages[0]);
+    await app.settle();
+    expect(new Set(app.went)).toEqual(new Set(['/inbox#n9']));
+  });
+
+  it('is followed only inside the dashboard, and only from a message of that kind', async () => {
+    const app = dashboard({ match: async () => undefined, keys: async () => [] });
+    app.start();
+    for (const data of [null, 'x', { path: '/inbox' }, { type: 'other', path: '/inbox' }, { type: 'shinobi:notification-tapped', path: 'https://elsewhere.example.com/x' }, { type: 'shinobi:notification-tapped', path: '//elsewhere.example.com' }]) {
+      app.fire('message', data);
+    }
+    await app.settle();
+    expect(app.went).toEqual([]);
+  });
+
+  it('takes an open window there and brings it to the front', async () => {
+    const calls: string[] = [];
+    const win: Window = {
+      focus: async () => { calls.push('focus'); return win; },
+      navigate: async (path) => { calls.push(`navigate ${path}`); return win; },
+      postMessage: () => undefined,
+    };
+    const sw = loadWorker(true, 200, [win]);
+    await tap(sw, '/inbox#n7');
+    expect(calls).toEqual(['navigate /inbox#n7', 'focus']);
+    expect(sw.opened).toEqual([]);
   });
 });
 

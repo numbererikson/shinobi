@@ -14,6 +14,7 @@ const SOURCE_LABEL: Record<DeadEnd['source'], string> = {
   github_pr: 'PR closed without merging',
   git_revert: 'reverted commit',
   closeout: 'abandoned in a session',
+  git_history: 'found in the git history',
 };
 
 /** A dead end Shinobi noticed: its evidence, and confirm (with the reason) or dismiss. */
@@ -136,10 +137,17 @@ export function DeadEnds() {
   const suggested = snapshot.dead_ends.filter((d) => d.status === 'suggested');
   const stale = snapshot.dead_ends.filter((d) => d.status !== 'suggested' && d.stale_at && !d.obsolete_at);
   const confirmed = snapshot.dead_ends.filter((d) => d.status !== 'suggested');
+  const warnings = snapshot.dead_end_warnings;
 
   return (
     <div className="space-y-6">
       <CappedNote shown={snapshot.dead_ends.length} total={snapshotTotal(snapshot, 'dead_ends')} what="dead ends" />
+      {warnings && warnings.given > 0 && (
+        <p className="text-xs text-text-muted">
+          Warnings to an agent in the last 30 days: {warnings.given.toLocaleString()}. Agents called{' '}
+          {warnings.helped.toLocaleString()} useful and {warnings.unhelpful.toLocaleString()} not.
+        </p>
+      )}
       {stale.length > 0 && (
         <section>
           <h2 className="text-sm font-medium text-text mb-1">May no longer apply ({stale.length})</h2>

@@ -191,7 +191,7 @@ export function PluginFiles() {
                     {change && <span className="text-xs text-accent">{change}</span>}
                   </div>
                   <div className="text-xs text-text-muted truncate">
-                    {f.error ? <span className="text-danger">{f.error}</span> : f.url ?? 'Copied in by hand (no update source).'}
+                    {f.error ? <span className="text-danger">{f.error}</span> : f.url ?? (f.by_agent ? 'Written by your agent.' : 'Copied in by hand (no update source).')}
                     {upd?.error && <span className="text-danger"> · {upd.error}</span>}
                   </div>
                 </div>

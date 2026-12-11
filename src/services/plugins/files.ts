@@ -5,9 +5,9 @@ import { userPluginsDir } from './discovery.js';
 import { listLoadedPlugins } from './state.js';
 
 /**
- * Single-file plugins managed from the dashboard: install from a URL or the
- * catalog, check for updates, remove. The source URL, content hash and version
- * of each file are kept in `<plugins dir>/.sources.json` (ignored by
+ * Single-file plugins managed from the dashboard: install from a URL, the
+ * catalog or an agent's proposal (proposals.ts), check for updates, remove.
+ * The source, content hash and version of each file are kept in `<plugins dir>/.sources.json` (ignored by
  * discovery). Installing runs third-party code on the next start, so it is
  * reserved for the dashboard owner (behind dashboard auth) and https URLs.
  *
@@ -31,7 +31,10 @@ const STARTED_AT = Date.now();
 let removedSinceStart = false;
 
 export interface SourceEntry {
-  url: string;
+  /** Null for a plugin an agent wrote: it came from no address. */
+  url: string | null;
+  /** Written by an agent and installed by the owner (proposals.ts). */
+  by_agent?: boolean;
   sha256: string;
   installed_at: string;
   /** The version the catalog named for this content; absent for a URL outside the catalog. */
@@ -43,6 +46,7 @@ export interface PluginFile {
   url: string | null;
   sha256: string | null;
   version: string | null;
+  by_agent: boolean;
   installed_at: string | null;
   loaded: boolean;
   error: string | null;
@@ -278,20 +282,47 @@ export async function installFromUrl(rawUrl: string): Promise<PluginFile> {
         'Nothing was installed. Right after a release the two can differ for a few minutes; if it stays this way, do not install the file.',
     );
   }
+  return writePlugin(file, code, { url: u.toString(), sha256, installed_at: new Date().toISOString(), version: offered?.version ?? null });
+}
+
+function writePlugin(file: string, code: string, source: SourceEntry): PluginFile {
   const dir = userPluginsDir();
   mkdirSync(dir, { recursive: true });
   const target = join(dir, file);
   writeFileSync(target + '.tmp', code, 'utf8');
   renameSync(target + '.tmp', target);
   const m = readManifest();
-  m[file] = { url: u.toString(), sha256, installed_at: new Date().toISOString(), version: offered?.version ?? null };
+  m[file] = source;
   writeManifest(m);
   return listPluginFiles().find((f) => f.file === file)!;
 }
 
+/** The code of an installed plugin that an agent wrote; null when there is none of that name. */
+export function agentPluginCode(file: string): string | null {
+  if (!readManifest()[checkFileName(file)]?.by_agent) return null;
+  try {
+    return readFileSync(join(userPluginsDir(), file), 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/** Is a plugin of that name installed that an agent did not write? One name, whichever of .js and .mjs the file ends in. */
+export function fileNameTaken(file: string): boolean {
+  const stem = (f: string): string => f.replace(/\.m?js$/i, '').toLowerCase();
+  return listPluginFiles().some((f) => stem(f.file) === stem(file) && agentPluginCode(f.file) === null);
+}
+
+/** Install a plugin an agent wrote. Only for code the owner has looked at and accepted. */
+export function installAgentPlugin(file: string, code: string): PluginFile {
+  checkFileName(file);
+  if (fileNameTaken(file)) throw new Error(`${file} is installed and was not written by an agent: it is not replaced`);
+  return writePlugin(file, code, { url: null, by_agent: true, sha256: createHash('sha256').update(code, 'utf8').digest('hex'), installed_at: new Date().toISOString() });
+}
+
 export async function updatePluginFile(file: string): Promise<PluginFile> {
   const entry = readManifest()[checkFileName(file)];
-  if (!entry) throw new Error(`${file} was not installed from a URL, so it cannot be updated here`);
+  if (!entry?.url) throw new Error(`${file} was not installed from a URL, so it cannot be updated here`);
   return installFromUrl(entry.url);
 }
 
@@ -331,6 +362,7 @@ export function listPluginFiles(): PluginFile[] {
         url: src?.url ?? null,
         sha256: src?.sha256 ?? null,
         version: src?.version ?? null,
+        by_agent: src?.by_agent === true,
         installed_at: src?.installed_at ?? null,
         loaded: Boolean(info && !info.error),
         error: info?.error ?? null,
@@ -366,7 +398,7 @@ export async function checkPluginUpdates(): Promise<UpdateCheck[]> {
     catalog = []; // every file is then compared by download, as a URL outside the catalog
   }
   return Promise.all(
-    Object.entries(m).map(async ([file, entry]): Promise<UpdateCheck> => {
+    Object.entries(m).flatMap(([file, { url, ...entry }]) => (url ? [{ file, entry: { ...entry, url } }] : [])).map(async ({ file, entry }): Promise<UpdateCheck> => {
       const installed_version = entry.version ?? null;
       const offered = catalog.find((r) => r.url === entry.url);
       if (offered?.sha256) {

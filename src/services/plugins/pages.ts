@@ -92,6 +92,8 @@ export interface RenderedPluginPage extends PluginPageSummary {
   theme: PageTheme;
   blocks: PluginBlock[];
   refreshSeconds: number | null;
+  /** Blocks the plugin returned that the dashboard cannot draw. */
+  dropped: number;
   error: string | null;
 }
 
@@ -503,14 +505,16 @@ export async function renderPluginPage(id: string): Promise<RenderedPluginPage |
     const result = await withTimeout(Promise.resolve().then(() => page.def.render()), RENDER_TIMEOUT_MS, `page '${id}'`);
     const rawBlocks = Array.isArray(result) ? result : (result as PluginPageRender | null)?.blocks;
     const refresh = Array.isArray(result) ? undefined : (result as PluginPageRender | null)?.refreshSeconds;
+    const blocks = sanitizeBlocks(rawBlocks, page.plugin);
     return {
       ...base,
-      blocks: sanitizeBlocks(rawBlocks, page.plugin),
+      blocks,
+      dropped: Array.isArray(rawBlocks) ? rawBlocks.length - blocks.length : 0,
       refreshSeconds: typeof refresh === 'number' && refresh > 0 ? Math.max(2, Math.round(refresh)) : null,
       error: null,
     };
   } catch (err) {
-    return { ...base, blocks: [], refreshSeconds: null, error: err instanceof Error ? err.message : String(err) };
+    return { ...base, blocks: [], dropped: 0, refreshSeconds: null, error: err instanceof Error ? err.message : String(err) };
   }
 }
 

@@ -18,6 +18,7 @@ const LEGACY_SUBJECT = 'mailto:operator@shinobi.local';
 /** How long the push service keeps a push for a device that is offline. */
 const PUSH_TTL_SECONDS = 6 * 60 * 60;
 const SUBJECT_FALLBACK = 'https://github.com/numbererikson/shinobi';
+const INBOX = '/inbox';
 
 let configured = false;
 
@@ -121,9 +122,30 @@ export async function sendPushSafe(payload: PushPayload): Promise<SafePushResult
   }
 }
 
+/**
+ * The push as a Declarative Web Push message (W3C Push API, "Declarative push
+ * message"): the browser shows it by itself and opens `navigate` when it is
+ * tapped. On an iPhone a classic push instead waits in a queue until iOS
+ * starts the dashboard's service worker, sometimes for hours. `navigate` has
+ * to be a full address, and stays inside the dashboard whoever sent the push.
+ */
+export function declarativeMessage(payload: PushPayload, origin: string): Record<string, unknown> {
+  let target = new URL(INBOX, origin);
+  try {
+    const wanted = new URL(payload.url ?? INBOX, origin);
+    if (wanted.origin === target.origin) target = wanted;
+  } catch {
+    // not an address: the inbox
+  }
+  return {
+    web_push: 8030,
+    notification: { title: payload.title, body: payload.body, navigate: target.href, ...(payload.tag ? { tag: payload.tag } : {}) },
+  };
+}
+
 /** Where tapping a pushed notification leads: its own inbox entry. */
 export function inboxUrl(id: number): string {
-  return `/inbox#n${id}`;
+  return `${INBOX}#n${id}`;
 }
 
 export async function sendPushToAll(input: PushPayload): Promise<PushDeliveryResult> {
@@ -145,11 +167,13 @@ export async function sendPushToAll(input: PushPayload): Promise<PushDeliveryRes
     failed: 0,
     pruned_endpoints: [],
   };
+  /** Accepted for a device whose service worker will confirm that it was shown. */
+  let confirming = 0;
   // The inbox entry says how far the push got, also when it got nowhere.
   const recordOutcome = (): void => {
     if (inboxId === null) return;
     try {
-      recordNotificationDelivery(inboxId, out.total, out.succeeded);
+      recordNotificationDelivery(inboxId, out.total, out.succeeded, confirming);
     } catch (err) {
       stderr.write(`web-push: delivery record failed: ${err instanceof Error ? err.message : String(err)}\n`);
     }
@@ -163,19 +187,24 @@ export async function sendPushToAll(input: PushPayload): Promise<PushDeliveryRes
     subscriptions.map(async (sub) => {
       // "Accepted" below is all a push service ever answers. The token lets
       // the device itself say that the notification was shown (push_receipts).
+      // A device that shows pushes without its service worker confirms nothing.
       let receipt: string | null = null;
-      try {
-        receipt = createReceipt(inboxId, sub.id);
-      } catch (err) {
-        stderr.write(`web-push: receipt record failed: ${err instanceof Error ? err.message : String(err)}\n`);
+      if (sub.declarative_origin === null) {
+        try {
+          receipt = createReceipt(inboxId, sub.id);
+        } catch (err) {
+          stderr.write(`web-push: receipt record failed: ${err instanceof Error ? err.message : String(err)}\n`);
+        }
       }
+      const message =
+        sub.declarative_origin !== null ? declarativeMessage(payload, sub.declarative_origin) : receipt ? { ...payload, receipt } : payload;
       try {
         await webpush.sendNotification(
           {
             endpoint: sub.endpoint,
             keys: { p256dh: sub.p256dh, auth: sub.auth },
           },
-          JSON.stringify(receipt ? { ...payload, receipt } : payload),
+          JSON.stringify(message),
           // Every push here is a notification the owner is meant to see now.
           // At the default urgency a phone that is idle (Android Doze) holds
           // the message back until it next wakes for other reasons.
@@ -184,6 +213,7 @@ export async function sendPushToAll(input: PushPayload): Promise<PushDeliveryRes
         recordSendResult(sub.id, null);
         if (receipt) markReceiptAccepted(receipt);
         out.succeeded++;
+        if (sub.declarative_origin === null) confirming++;
       } catch (err) {
         if (receipt) discardReceipt(receipt);
         const statusCode = (err as { statusCode?: number } | undefined)?.statusCode;

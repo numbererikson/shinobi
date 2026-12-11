@@ -103,7 +103,7 @@ export async function runDueSchedules(now: Date = new Date()): Promise<ScheduleT
     due.map(async (e): Promise<ScheduleTickResult> => {
       let error: string | null = null;
       try {
-        await withTimeout(Promise.resolve().then(() => e.def.run(e.api)), RUN_TIMEOUT_MS, `schedule '${e.def.id}'`);
+        await runPluginSchedule(e.plugin, e.def.id);
       } catch (err) {
         error = (err instanceof Error ? err.message : String(err)).slice(0, 500);
         stderr.write(`plugin schedule: ${e.plugin}/${e.def.id} failed: ${error}\n`);
@@ -112,6 +112,13 @@ export async function runDueSchedules(now: Date = new Date()): Promise<ScheduleT
       return { plugin: e.plugin, id: e.def.id, status: error === null ? 'ran' : 'failed', error };
     }),
   );
+}
+
+/** Run a plugin's schedule now, whatever its cron says. */
+export async function runPluginSchedule(plugin: string, id: string): Promise<unknown> {
+  const entry = schedules.get(`${plugin}\u0000${id}`);
+  if (!entry) throw new Error('the plugin has no such schedule');
+  return withTimeout(Promise.resolve().then(() => entry.def.run(entry.api)), RUN_TIMEOUT_MS, `schedule '${id}'`);
 }
 
 async function tick(): Promise<void> {

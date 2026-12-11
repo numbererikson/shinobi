@@ -10,7 +10,7 @@ web app on top of the same data.
 shinobi/
 ├── src/
 │   ├── cli.ts                    command dispatch; reads <config dir>/.env before anything else
-│   ├── commands/                 init, sync, embed, token, cost, digest, dispatch, swarm
+│   ├── commands/                 init, sync, embed, token, cost, digest, dispatch, swarm, plugin
 │   ├── lib/
 │   │   ├── db.ts                 better-sqlite3 singleton: WAL, foreign keys, busy_timeout
 │   │   ├── migrations.ts         apply pending migrations, sha256 checksums, backup before migrating
@@ -74,7 +74,7 @@ session and a server work on the same file at the same time.
 MCP client ──stdio──▶ shinobi mcp                    MCP client ──HTTPS──▶ proxy ──▶ shinobi serve
                        │                                                            │
                        ├─ applyPendingMigrations()                                  ├─ (once, at start) same three steps
-                       ├─ registerBuiltins()        46 tools                        │
+                       ├─ registerBuiltins()        48 tools                        │
                        ├─ loadDiscoveredPlugins()   files in the plugins directory  └─ POST /mcp → new Server + transport
                        │                                                                           per request (stateless)
                        └─ ListTools → tools of enabled modules

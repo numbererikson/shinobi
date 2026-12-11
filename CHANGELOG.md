@@ -7,6 +7,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-11
+
+### Upgrade notes
+
+- **iPhone: open the dashboard once after the upgrade.** That tells the
+  server to send this iPhone its notifications the new way.
+
+### Added
+
+- **"Make me a plugin that …".** Your agent writes a plugin and proposes it
+  (`propose_plugin`, 48 tools); you see on the Plugins page what it does, what
+  it touches and the code, and install or dismiss it there. Nothing runs
+  before that, what is installed is exactly the code that was shown, and an
+  agent token cannot install.
+- **`shinobi plugin check <file>`** tries a plugin in a throwaway Shinobi and
+  lists what it adds and what is wrong with it.
+- **A new project does not start empty.** `learn_from_history` turns the git
+  history of a repository into dead ends: the agent looks for approaches
+  that were tried and taken back, and each becomes a suggestion with its
+  commit, for you to confirm or dismiss. `agent_bootstrap` proposes
+  it once for a project without dead ends. The agent runs `git` itself, so it
+  works with a remote server.
+- **No rules file needed.** The MCP handshake tells the agent how to work with
+  Shinobi (`instructions`); clients that pass it on, such as Claude Code, need
+  nothing in `CLAUDE.md`.
+- **Did the warning help?** A dead-end warning from the Claude Code hook
+  asks the agent to say once whether it was useful: `update_dead_end` takes
+  `helped` (true or false), and `obsolete` is no longer required next to it.
+  The project's Dead ends page shows the last 30 days.
+
+### Changed
+
+- **Warnings on a prompt go by meaning.** The hook brought up any dead end
+  that shared two words with the prompt, so ordinary chat set it off all the
+  time. It now compares meanings, with a stricter cut-off than
+  `check_dead_ends`. Measured on real messages that call for no warning: 29
+  of 47 set one off before, none now. Without an embedding model it still
+  goes by words.
+
+### Fixed
+
+- **`--help` behind a command starts nothing.** `shinobi dashboard --help`
+  started the dashboard and migrated the database.
+- **A one-word prompt no longer brings up dead ends.** When a prompt held a
+  single significant word ("continue"), one shared word was enough.
+- **Notifications on an iPhone do not wait for the app any more.** Some
+  stayed unseen until the next one arrived or Shinobi was opened, and then
+  all appeared at once: iOS keeps a web app's push in a queue until it
+  starts the app's service worker. An iPhone or iPad with iOS 18.4 or newer
+  now gets Declarative Web Push, which iOS shows by itself at once, and a
+  tap opens its Inbox entry. Such a device does not report what it showed, so it is no
+  longer counted as unconfirmed, and `system_status` has
+  `devices_confirming` beside `devices_shown`.
+- **Tapping a notification opens that notification.** On an iPhone the
+  home-screen app may come up on its start page, whatever address a
+  notification asks for (WebKit bug 263687). The service worker now also
+  hands the address to the dashboard, which goes there by itself. The Inbox
+  marks the entry that was tapped, and loads its list again when it was
+  already open.
+- **Test push waits for the devices.** The Push notifications page read the
+  device list before a device could confirm the test, so "Last shown on the
+  device" stayed old and the test counted as unconfirmed. It now waits up to
+  15 seconds and says on how many devices the test was shown.
+
 ## [0.21.0] — 2026-12-03
 
 ### Added

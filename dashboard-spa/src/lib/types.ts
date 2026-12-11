@@ -68,7 +68,7 @@ export interface DeadEnd {
   created_at: string;
   /** suggested = noticed by Shinobi, waiting for confirm or dismiss */
   status: 'confirmed' | 'suggested';
-  source: 'manual' | 'github_pr' | 'git_revert' | 'closeout';
+  source: 'manual' | 'github_pr' | 'git_revert' | 'closeout' | 'git_history';
   evidence: string | null;
   evidence_url: string | null;
   obsolete_at: string | null;
