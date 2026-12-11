@@ -1,7 +1,7 @@
 import { listActivity, recordActivity } from '../../models/activity.js';
 import { getContext } from '../../models/context.js';
 import { getGlobalConventions } from '../../models/global_context.js';
-import { listStaleDeadEnds, listSuggestedDeadEnds, logDeadEnd } from '../../models/dead_ends.js';
+import { countDeadEnds, listStaleDeadEnds, listSuggestedDeadEnds, logDeadEnd } from '../../models/dead_ends.js';
 import { parseDependency } from '../../services/dead-ends/dependencies.js';
 import { findDeadEnds } from '../../services/dead-ends/find.js';
 import { recordSuggestion } from '../../services/dead-ends/suggest.js';
@@ -127,6 +127,7 @@ export const workflowTools: ShinobiTool[] = [
       const recentActivity = listActivity({ projectId, limit });
       const suggestedDeadEnds = listSuggestedDeadEnds({ projectId, limit });
       const staleDeadEnds = listStaleDeadEnds({ projectId, limit });
+      const startsEmpty = countDeadEnds(projectId) === 0 && listActivity({ projectId, actionType: 'history_learned', limit: 1 }).length === 0;
       // Session-start reads shouldn't count as content the summary missed.
       const READ_ONLY_ACTIONS = new Set(['agent_bootstrap', 'agent_bootstrap_claim', 'file_context']);
       const lastMutation = recentActivity.find((a) => !READ_ONLY_ACTIONS.has(a.action_type));
@@ -170,6 +171,9 @@ export const workflowTools: ShinobiTool[] = [
             : '',
           staleDeadEnds.length
             ? `${staleDeadEnds.length} dead end(s) may no longer apply (see stale_reason): check whether each still holds, then review_dead_end (still_applies, or obsolete with the reason).`
+            : '',
+          startsEmpty
+            ? 'This project has no dead ends yet. If you are in its git repository, call learn_from_history once: the history shows what was tried and taken back.'
             : '',
         ]
           .filter(Boolean)

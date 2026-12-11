@@ -7,7 +7,7 @@ import { applyPendingMigrations } from '../../lib/migrations.js';
 import { closeDb } from '../../lib/db.js';
 import { getBoolean, getNumber, getNumberArray, getObject, getString, getStringArray, requireNumber, requireString } from './args.js';
 import { getTool, registerBuiltins } from './index.js';
-import { markDeadEndStale } from '../../models/dead_ends.js';
+import { deadEndWarnings, getDeadEnd, markDeadEndStale } from '../../models/dead_ends.js';
 
 let tmp: string;
 
@@ -134,6 +134,29 @@ describe('agent_bootstrap / session_closeout', () => {
       expect.objectContaining({ file: 'src/lib/db.ts', annotation: 'singleton; never open a second connection' }),
       expect.objectContaining({ file: 'README.md', annotation: null }),
     ]);
+  });
+});
+
+describe('update_dead_end', () => {
+  it('takes the verdict on a warning without touching the dead end', async () => {
+    const p = await call<{ id: number }>('create_project', { title: 'Verdicts' });
+    const d = await call<{ id: number }>('log_dead_end', { project_id: p.id, attempted_approach: 'Otter over carrier pigeon', failure_reason: 'Too slow' });
+    await call('update_dead_end', { id: d.id, helped: true });
+    await call('update_dead_end', { id: d.id, helped: false });
+    await call('update_dead_end', { id: d.id, helped: true });
+    expect(deadEndWarnings(p.id)).toEqual({ given: 0, helped: 2, unhelpful: 1 });
+    expect(getDeadEnd(d.id)!.obsolete_at).toBeNull();
+
+    // Both at once; a verdict alone never makes an obsolete one active again.
+    await call('update_dead_end', { id: d.id, helped: false, obsolete: true, reason: 'pigeons got faster' });
+    await call('update_dead_end', { id: d.id, helped: false });
+    expect(getDeadEnd(d.id)!.obsolete_at).not.toBeNull();
+    await call('update_dead_end', { id: d.id, obsolete: false });
+    expect(getDeadEnd(d.id)!.obsolete_at).toBeNull();
+
+    await expect(call('update_dead_end', { id: d.id })).rejects.toThrow(/obsolete .*helped/);
+    await expect(call('update_dead_end', { id: d.id, obsolete: true })).rejects.toThrow(/reason is required/);
+    await expect(call('update_dead_end', { id: 999999, helped: true })).rejects.toThrow(/not found/);
   });
 });
 

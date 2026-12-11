@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { ArrowRight, Inbox as InboxIcon, Trash2 } from 'lucide-react';
+import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Loading } from '../components/ui/Loading';
 import { clearNotifications, deleteNotification, errorMessage, listNotifications, markNotificationsRead, type InboxNotification } from '../lib/api';
@@ -52,13 +53,17 @@ function Delivery({ notification }: { notification: InboxNotification }) {
   // What the devices themselves reported. A server that does not record it
   // leaves the field out, and then only the push services' answer is shown.
   if (shown === undefined) return <span>{sent}</span>;
+  // A device that shows notifications by itself (an iPhone) never reports it.
+  const unreported = accepted - (notification.devices_confirming ?? accepted);
   if (typeof shown === 'number' && shown > 0) {
     return (
       <span>
         {sent} · shown on {shown}
+        {unreported > 0 && ` (${unreported} more do${unreported === 1 ? 'es' : ''} not report it)`}
       </span>
     );
   }
+  if (unreported === accepted) return <span>{sent}</span>;
   // Accepted, and no device has confirmed showing it. A device needs a moment
   // (it may be asleep), so a fresh notification is not yet a warning.
   const sentAt = parseServerTime(notification.created_at);
@@ -71,7 +76,7 @@ function Delivery({ notification }: { notification: InboxNotification }) {
 /**
  * Every push the server sent (morning brief, backup alerts, reminders, …), so
  * a notification that vanished from the phone can still be read. Tapping a
- * push opens /inbox#n<id>, which highlights that entry.
+ * push opens /inbox#n<id>, which scrolls to that entry and marks it.
  */
 export function Inbox() {
   const location = useLocation();
@@ -100,7 +105,9 @@ export function Inbox() {
     return () => {
       cancelled = true;
     };
-  }, [location.key]);
+    // The hash too: a tapped notification may move an open inbox from one entry
+    // to the next without a new location key, and that entry is newer than the list.
+  }, [location.key, location.hash]);
 
   // A notification leaves the list only once the server has deleted it.
   async function remove(id: number) {
@@ -126,16 +133,17 @@ export function Inbox() {
     }
   }
 
-  // Scroll to the notification a push led here for: once per visit, not again
-  // each time the list changes.
-  const loaded = items !== null;
+  // Scroll to the notification a push led here for: once per visit, as soon as
+  // it is in the list, and not again each time the list changes.
   useEffect(() => {
-    if (!loaded || !focusId) return;
+    if (!items || !focusId) return;
     const visit = `${location.key}:${focusId}`;
     if (scrolledFor.current === visit) return;
+    const entry = document.getElementById(`n${focusId}`);
+    if (!entry) return;
     scrolledFor.current = visit;
-    document.getElementById(`n${focusId}`)?.scrollIntoView({ block: 'center' });
-  }, [loaded, focusId, location.key]);
+    entry.scrollIntoView({ block: 'center' });
+  }, [items, focusId, location.key]);
 
   return (
     <div className="max-w-3xl">
@@ -162,9 +170,10 @@ export function Inbox() {
             id={`n${n.id}`}
             className={clsx(
               'bg-panel border rounded-md p-4',
-              String(n.id) === focusId ? 'border-accent' : 'border-border',
+              String(n.id) === focusId ? 'border-accent ring-2 ring-accent' : 'border-border',
             )}
           >
+            {String(n.id) === focusId && <Badge className="mb-2">You tapped this notification</Badge>}
             <div className="flex items-baseline gap-2 mb-1">
               <div className="text-sm text-text font-medium flex-1 min-w-0 break-words">
                 {n.read_at === null && <span className="inline-block w-2 h-2 rounded-full bg-accent mr-2 align-middle" aria-label="Unread" role="img" />}

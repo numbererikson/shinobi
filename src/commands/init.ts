@@ -122,7 +122,8 @@ export function printInitSummary(result: InitResult): void {
   }
   stdout.write(`\nNext steps:\n`);
   stdout.write(`  1. Restart Claude Code or Cursor — they pick up the new server automatically.\n`);
-  stdout.write(`  2. Using Cline, Continue.dev, or Zed? See README "MCP client setup" for paste-ready snippets.\n`);
-  stdout.write(`  3. Optional: edit ${join(result.configDir, '.env')} to override defaults.\n`);
-  stdout.write(`  4. Optional: configure cross-machine sync with: shinobi sync init <repo-path> [branch]\n`);
+  stdout.write(`  2. Tell your agent: "Create a Shinobi project for this repository and learn from its git history."\n`);
+  stdout.write(`  3. Using Cline, Continue.dev, or Zed? See README "MCP client setup" for paste-ready snippets.\n`);
+  stdout.write(`  4. Optional: edit ${join(result.configDir, '.env')} to override defaults.\n`);
+  stdout.write(`  5. Optional: configure cross-machine sync with: shinobi sync init <repo-path> [branch]\n`);
 }

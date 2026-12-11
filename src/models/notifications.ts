@@ -13,6 +13,8 @@ export interface NotificationRow {
   devices_accepted: number | null;
   /** Devices that confirmed showing it (push_receipts); null until the first one does. */
   devices_shown: number | null;
+  /** How many of the accepted devices can confirm at all; null when not recorded (then all of them). */
+  devices_confirming: number | null;
 }
 
 const KEEP = 500;
@@ -29,9 +31,9 @@ export function recordNotification(input: { title: string; body: string; tag?: s
   return id;
 }
 
-/** What the push services answered for a recorded notification. */
-export function recordNotificationDelivery(id: number, total: number, accepted: number): void {
-  getDb().prepare('UPDATE notifications SET devices_total = ?, devices_accepted = ? WHERE id = ?').run(total, accepted, id);
+/** What the push services answered for a recorded notification; `confirming` of the accepted devices can confirm showing it. */
+export function recordNotificationDelivery(id: number, total: number, accepted: number, confirming: number): void {
+  getDb().prepare('UPDATE notifications SET devices_total = ?, devices_accepted = ?, devices_confirming = ? WHERE id = ?').run(total, accepted, confirming, id);
 }
 
 export function listNotifications(limit = 100): NotificationRow[] {

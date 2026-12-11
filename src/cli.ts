@@ -27,6 +27,7 @@ import { costIngest } from './commands/cost.js';
 import { runDigest } from './commands/digest.js';
 import { runDispatch } from './commands/dispatch.js';
 import { embedBackfill, embedStatus } from './commands/embed.js';
+import { parsePluginCheck, pluginCheck } from './commands/plugin.js';
 import { runSwarm } from './commands/swarm.js';
 import { syncInit, syncPull, syncPush, syncStatus } from './commands/sync.js';
 import { tokenCreate, tokenList, tokenRevoke } from './commands/token.js';
@@ -34,7 +35,7 @@ import { startDashboard } from './dashboard/server.js';
 import { applyPendingMigrations } from './lib/migrations.js';
 import { startMcpServer } from './server/mcp.js';
 
-const COMMANDS = ['init', 'mcp', 'dashboard', 'serve', 'migrate', 'sync', 'embed', 'token', 'cost', 'digest', 'dispatch', 'swarm'] as const;
+const COMMANDS = ['init', 'mcp', 'dashboard', 'serve', 'migrate', 'sync', 'embed', 'token', 'cost', 'digest', 'dispatch', 'swarm', 'plugin'] as const;
 type Command = (typeof COMMANDS)[number];
 
 function readVersion(): string {
@@ -70,6 +71,8 @@ Commands:
   token create <name>             Create an agent token (for /mcp and the Claude Code hook only); shown once
   token list                      List agent tokens and when each was last used
   token revoke <id>               Withdraw an agent token
+  plugin check <file> [--call <tool> [name=value ...]] [--run <schedule>]
+                                  Try a plugin file in a throwaway Shinobi: what it adds, and what is wrong with it
   cost ingest [--since H]         Parse Claude Code transcripts under ~/.claude/projects/ and upsert per-session AI token cost (USD)
   cost ingest --source <dir>      Override transcript root (e.g. another machine's mirrored directory)
   digest [--workspace W] [--telegram]   Render weekly Markdown summary → <config dir>/digests/YYYY-WW.md
@@ -305,10 +308,23 @@ async function dispatchSync(rest: string[]): Promise<void> {
   }
 }
 
+async function dispatchPlugin(rest: string[]): Promise<void> {
+  const [sub, ...args] = rest;
+  const parsed = sub === 'check' ? parsePluginCheck(args) : ({ ok: false, error: 'expected "check <file>"' } as const);
+  if (!parsed.ok) {
+    stderr.write(`plugin: ${parsed.error}. Use: plugin check <file> [--call <tool> [name=value ...]] [--run <schedule>]\n`);
+    exit(1);
+    return;
+  }
+  // A plugin may leave timers or connections open: they end with the process.
+  exit((await pluginCheck(parsed.file, parsed.steps)) ? 0 : 1);
+}
+
 async function main(): Promise<void> {
   const [, , rawCommand, ...rest] = argv;
 
-  if (!rawCommand || rawCommand === '--help' || rawCommand === '-h') {
+  // Also behind a command: asking for help never starts anything.
+  if (!rawCommand || rawCommand === '--help' || rawCommand === '-h' || rest.includes('--help') || rest.includes('-h')) {
     printUsage();
     return;
   }
@@ -363,6 +379,9 @@ async function main(): Promise<void> {
       return;
     case 'swarm':
       await dispatchSwarm(rest);
+      return;
+    case 'plugin':
+      await dispatchPlugin(rest);
       return;
   }
 }

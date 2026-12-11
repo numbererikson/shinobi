@@ -4,6 +4,7 @@ import {
   PUSH_CHANGED,
   adoptThisDevice,
   dismissPushOnThisDevice,
+  expectedDeclarativeOrigin,
   getPushState,
   pushPermission,
   readPushRecord,
@@ -55,12 +56,15 @@ async function checkPushHealth(): Promise<Health> {
     if (decision.kind === 'lost') return { kind: 'lost', reason: decision.reason, serverEndpoints };
 
     // Fine on both sides. Write the record for a subscription older than it,
-    // and give the server this browser's device id where its entry has none,
-    // so that the next re-subscribe replaces that entry instead of adding one.
+    // and bring the server's entry up to date: this browser's device id, so
+    // that the next re-subscribe replaces that entry instead of adding one,
+    // and whether this browser shows a push by itself.
     const ownRow = rows.find((row) => row.endpoint === push.endpoint);
     const serverLacksId = ownRow !== undefined && ownRow.device_id !== undefined && ownRow.device_id !== record?.deviceId;
+    const serverSendsOtherwise =
+      ownRow !== undefined && ownRow.declarative_origin !== undefined && ownRow.declarative_origin !== expectedDeclarativeOrigin();
     // Not after "Not on this device": that choice stands until the user subscribes again.
-    if (!record?.dismissed && (decision.adopt || serverLacksId)) void adoptThisDevice().catch(() => undefined);
+    if (!record?.dismissed && (decision.adopt || serverLacksId || serverSendsOtherwise)) void adoptThisDevice().catch(() => undefined);
     return OK;
   } catch {
     // The check is a convenience: it never gets in the way of the page.

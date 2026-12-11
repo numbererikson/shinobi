@@ -183,20 +183,44 @@ function sameOriginPath(url, fallback) {
   }
 }
 
-/** Reuse an open dashboard window: send it to `path`, then bring it to the front. */
-function openDashboard(path) {
-  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (wins) => {
-    const win = wins.find((w) => 'focus' in w);
-    if (win) {
-      try {
-        const moved = 'navigate' in win ? await win.navigate(path) : null;
-        return (moved || win).focus();
-      } catch (_e) {
-        /* navigate refused (e.g. uncontrolled window): open a new one */
-      }
+// Where the last tapped notification leads, kept for the dashboard to pick up
+// (dashboard-spa/src/lib/tapped-notification.ts uses the same two names).
+const TAPPED_KEY = '/.shinobi/tapped-notification';
+const TAPPED_MESSAGE = 'shinobi:notification-tapped';
+
+async function rememberTapped(path) {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.put(TAPPED_KEY, new Response(JSON.stringify({ path, at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }));
+}
+
+/**
+ * A notification was tapped: show `path` in the dashboard. Reuses an open
+ * window and brings it to the front, else opens one.
+ *
+ * Asking the browser is not enough: an iPhone's home-screen app may come up on
+ * its start page, whatever address was asked for (WebKit bug 263687). So the
+ * path is also left where the dashboard finds it when it starts or returns to
+ * the front, and sent to the window as a message. It is stored before the
+ * windows are looked up: one that is missing from that list starts later, and
+ * then finds it.
+ */
+async function openDashboard(path) {
+  await rememberTapped(path).catch(ignore);
+  const message = { type: TAPPED_MESSAGE, path };
+  const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const win = wins.find((w) => 'focus' in w);
+  if (win) {
+    win.postMessage(message);
+    try {
+      const moved = 'navigate' in win ? await win.navigate(path) : null;
+      return await (moved || win).focus();
+    } catch (_e) {
+      /* navigate refused (e.g. uncontrolled window): open a new one */
     }
-    return self.clients.openWindow(path);
-  });
+  }
+  const opened = await self.clients.openWindow(path);
+  if (opened) opened.postMessage(message);
+  return opened;
 }
 
 /**

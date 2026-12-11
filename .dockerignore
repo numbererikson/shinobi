@@ -4,5 +4,7 @@ dist
 .git
 .github
 docs
+# propose_plugin hands it to the agent
+!docs/plugin-development.md
 *.md
 .env

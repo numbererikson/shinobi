@@ -2,13 +2,26 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Package, RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { PluginFiles } from '../components/PluginFiles';
+import { PluginProposals } from '../components/PluginProposals';
 import { Badge } from '../components/ui/Badge';
 import { Loading } from '../components/ui/Loading';
-import { errorMessage, listPlugins, type PluginsResponse } from '../lib/api';
+import { errorMessage, listPluginProposals, listPlugins, type PluginProposal, type PluginsResponse } from '../lib/api';
 
 export function Plugins() {
   const [state, setState] = useState<PluginsResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  /** Null: not known yet, or a server without proposals. */
+  const [proposals, setProposals] = useState<PluginProposal[] | null>(null);
+  /** Another number draws the list of installed files anew: an install changed it. */
+  const [filesKey, setFilesKey] = useState(0);
+
+  const loadProposals = useCallback(async () => {
+    try {
+      setProposals((await listPluginProposals()).proposals);
+    } catch {
+      setProposals(null);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -22,7 +35,8 @@ export function Plugins() {
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+    void loadProposals();
+  }, [refresh, loadProposals]);
 
   const loaded = state?.loaded ?? [];
 
@@ -33,11 +47,22 @@ export function Plugins() {
           <Package className="w-6 h-6 text-accent" /> Plugins
         </h1>
         <p className="text-text-muted text-xs mt-1">
-          A plugin is a single file that adds tools and pages to Shinobi. Install one from the catalog or from a URL; it loads at the next restart.
+          A plugin is a single file that adds tools and pages to Shinobi. Have your agent write one, or install one from the catalog or a URL; it loads at the
+          next restart.
         </p>
       </header>
 
-      <PluginFiles />
+      {proposals && (
+        <PluginProposals
+          proposals={proposals}
+          onChange={() => {
+            setFilesKey((key) => key + 1);
+            void loadProposals();
+          }}
+        />
+      )}
+
+      <PluginFiles key={filesKey} />
 
       <section>
         <div className="flex items-baseline justify-between gap-3 mb-3">

@@ -22,6 +22,12 @@ export interface PushSubscriptionRow {
   unconfirmed_count: number;
   /** When the oldest of those was sent. */
   unconfirmed_since: string | null;
+  /**
+   * Set when the browser shows a push by itself, without the dashboard's
+   * service worker (Declarative Web Push): the origin the device uses the
+   * dashboard under. Such a device confirms nothing.
+   */
+  declarative_origin: string | null;
 }
 
 export interface UpsertSubscriptionInput {
@@ -33,12 +39,25 @@ export interface UpsertSubscriptionInput {
   device_id?: string | null;
   /** The endpoint this one takes the place of (the browser replaced its subscription). */
   replaces?: string | null;
+  /** See PushSubscriptionRow. Left out: not known, what is stored stays (the service worker cannot tell). */
+  declarative_origin?: string | null;
 }
 
 const DEVICE_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 export function isDeviceId(value: unknown): value is string {
   return typeof value === 'string' && DEVICE_ID.test(value);
+}
+
+/** An http(s) origin as a browser sends it, e.g. "https://shinobi.example.com". */
+export function isWebOrigin(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 300) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.origin === value;
+  } catch {
+    return false;
+  }
 }
 
 // The unconfirmed pushes of a device are its receipt rows that the push
@@ -74,15 +93,18 @@ export function upsertSubscription(input: UpsertSubscriptionInput): PushSubscrip
   return db.transaction((): PushSubscriptionRow => {
     const replaced = input.replaces && input.replaces !== input.endpoint ? byEndpoint(input.replaces) : undefined;
     const deviceId = input.device_id ?? replaced?.device_id ?? null;
+    const known = byEndpoint(input.endpoint);
+    const declarativeOrigin = input.declarative_origin !== undefined ? input.declarative_origin : ((known ?? replaced)?.declarative_origin ?? null);
     db.prepare(
-      `INSERT INTO push_subscriptions (endpoint, p256dh, auth, device_label, user_agent, device_id)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO push_subscriptions (endpoint, p256dh, auth, device_label, user_agent, device_id, declarative_origin)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(endpoint) DO UPDATE SET
          p256dh = excluded.p256dh,
          auth = excluded.auth,
          device_label = COALESCE(excluded.device_label, device_label),
          user_agent = COALESCE(excluded.user_agent, user_agent),
-         device_id = COALESCE(excluded.device_id, device_id)`,
+         device_id = COALESCE(excluded.device_id, device_id),
+         declarative_origin = excluded.declarative_origin`,
     ).run(
       input.endpoint,
       input.p256dh,
@@ -90,7 +112,12 @@ export function upsertSubscription(input: UpsertSubscriptionInput): PushSubscrip
       input.device_label ?? replaced?.device_label ?? null,
       input.user_agent ?? replaced?.user_agent ?? null,
       deviceId,
+      declarativeOrigin,
     );
+    // From now on this device confirms nothing: what it still owes is not a sign of trouble.
+    if (declarativeOrigin !== null) {
+      db.prepare('DELETE FROM push_receipts WHERE subscription_id = (SELECT id FROM push_subscriptions WHERE endpoint = ?)').run(input.endpoint);
+    }
     if (replaced) remove('id = ?', replaced.id);
     if (deviceId) remove('device_id = ? AND endpoint <> ?', deviceId, input.endpoint);
     const row = byEndpoint(input.endpoint);

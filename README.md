@@ -40,9 +40,10 @@ database from several devices, run `shinobi serve` on a server of your own
 - **Notifications you can trace.** Everything the server pushes is kept in
   the dashboard's Inbox with how far it got ("Sent to 2 of 2 devices · shown
   on 2"), and the Push notifications page shows each device and a test
-  button. Each device confirms what it puts on screen, so a device that
-  stops receiving is reported, and a browser that lost its subscription
-  subscribes again by itself or says so when the dashboard is opened
+  button. A device confirms what it puts on screen (an iPhone does not), so
+  one that stops receiving is reported, and a browser that lost its
+  subscription subscribes again by itself or says so when the dashboard is
+  opened
   ([what to check when one does not arrive](docs/remote-mcp.md#a-notification-did-not-arrive)).
 - **Plans and context.** Versioned plans; per-project conventions, test and
   deploy notes; rules of yours that apply to every project.
@@ -57,7 +58,9 @@ database from several devices, run `shinobi serve` on a server of your own
   related dead ends as you prompt and edit, without the agent having to ask
   ([docs/claude-code-hooks.md](docs/claude-code-hooks.md)).
 - **Plugins.** A single `.js` file adds your own tools, dashboard pages and
-  scheduled jobs ([docs/plugins.md](docs/plugins.md)).
+  scheduled jobs ([docs/plugins.md](docs/plugins.md)). You do not have to
+  write it: tell your agent "make me a Shinobi plugin that …", look at what it
+  wrote on the Plugins page, and install it there.
 
 ## Quick start
 
@@ -86,8 +89,16 @@ that project.
 > Shinobi **on this machine**. Do not commit them: add both to the project's
 > `.gitignore`.
 
-Then tell the agent to use it. Add this to the project's `CLAUDE.md` (or your
-client's rules file):
+Then tell the agent:
+
+> Create a Shinobi project for this repository and learn from its git history.
+
+It reads what was tried and taken back in the past and shows you a short list
+of dead ends to confirm, so Shinobi does not start empty
+([how](docs/getting-started.md#5-your-first-project)).
+
+Shinobi tells the agent how to use it when the client connects. If yours
+forgets, add this to the project's `CLAUDE.md` (or your client's rules file):
 
 ```markdown
 At the start of each session, call the shinobi `agent_bootstrap` tool for the
@@ -238,6 +249,8 @@ shinobi <command> [options]
                                 Take the next task, run a worker on it, repeat
   swarm --agents N [--project N] [--once|--drain] [--no-worktree] [--keep-worktrees]
                                 N dispatch loops, each in its own git worktree
+  plugin check <file> [--call <tool> [name=value ...]] [--run <schedule>]
+                                Try a plugin file without installing it
 
   --version, -v                 Print the version
   --help, -h                    Print all commands and options
@@ -248,14 +261,14 @@ for example `claude -p "$SHINOBI_TASK_PROMPT"`; the task is passed in
 `SHINOBI_TASK_ID`, `SHINOBI_TASK_TITLE` and `SHINOBI_TASK_PROMPT`. Without
 that variable they only print what they would run.
 
-## MCP tools (46)
+## MCP tools (48)
 
 | Group | Tools |
 |---|---|
 | Projects | list_projects, get_project, create_project, update_project, archive_project, unarchive_project, delete_project |
 | Tasks | list_tasks, get_task, create_task, bulk_create_tasks, update_subtask, delete_subtask, claim_task, complete_task, next_task |
 | Decisions | log_decision, decisions_for_file, update_decision_status |
-| Dead ends | log_dead_end, check_dead_ends, update_dead_end, review_dead_end |
+| Dead ends | log_dead_end, check_dead_ends, update_dead_end, review_dead_end, learn_from_history |
 | Notes | add_note, list_notes, update_note, delete_note |
 | Plans | save_plan, get_plan |
 | Context | get_context, update_context, get_conventions, update_conventions |
@@ -265,6 +278,7 @@ that variable they only print what they would run.
 | Extraction | extract_decisions, compress_session_summary |
 | Approvals | request_approval |
 | Findings | ingest_findings |
+| Plugins | propose_plugin |
 | System | notify, system_status, morning_brief |
 
 The System tools are also offered on `/mcp/home`, the endpoint without the

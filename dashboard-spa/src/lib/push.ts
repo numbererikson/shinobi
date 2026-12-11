@@ -89,6 +89,21 @@ export function pushPermission(): NotificationPermission {
   return 'Notification' in window ? Notification.permission : 'default';
 }
 
+/**
+ * Whether this browser shows a push by itself, without the service worker
+ * (Declarative Web Push: such a browser has `window.pushManager`). One that
+ * puts buttons on notifications keeps the worker, which handles them.
+ */
+export function showsPushByItself(): boolean {
+  const maxActions = (window as { Notification?: { maxActions?: number } }).Notification?.maxActions ?? 0;
+  return 'pushManager' in window && maxActions === 0;
+}
+
+/** What the server should hold as `declarative_origin` for this browser. */
+export function expectedDeclarativeOrigin(): string | null {
+  return showsPushByItself() ? window.location.origin : null;
+}
+
 /** `serviceWorker.ready` never settles when the worker failed to register: stop waiting after a few seconds. */
 function readyRegistration(): Promise<ServiceWorkerRegistration | null> {
   return Promise.race([
@@ -128,6 +143,7 @@ async function registerWithServer(subscription: PushSubscription): Promise<strin
     keys: { p256dh, auth },
     device_label: thisDeviceLabel(),
     ...(record ? { device_id: record.deviceId } : {}),
+    declarative: showsPushByItself(),
   });
   updatePushRecord({ subscribed: true, dismissed: false });
   return json.endpoint;
@@ -168,8 +184,9 @@ export async function subscribeThisDevice(serverEndpoints: readonly string[]): P
 
 /**
  * For a subscription that is fine on both sides but older than the record:
- * write the record, and give the server this browser's device id for the
- * entry it already has (the same endpoint is updated, nothing is re-subscribed).
+ * write the record, and give the server what it lacks about this browser (its
+ * device id, how it shows a push) for the entry it already has: the same
+ * endpoint is updated, nothing is re-subscribed.
  */
 export async function adoptThisDevice(): Promise<void> {
   const registration = await readyRegistration();

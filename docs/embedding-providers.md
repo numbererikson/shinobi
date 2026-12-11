@@ -43,8 +43,9 @@ inside the Shinobi process.
 ## Different words, same meaning
 
 Scores depend on the model, so each provider brings its own cut-offs
-(`check_dead_ends` match / `recall`): the built-in model 0.47 / 0.35, the
-others 0.55 / 0.45. Pass `score_threshold` to override. The built-in ones
+(`check_dead_ends` match / `recall` / the Claude Code hook's warning on a
+prompt): the built-in model 0.47 / 0.35 / 0.57, the others 0.55 / 0.45 /
+0.65. Pass `score_threshold` to override the first two. The built-in ones
 were measured on a real collection of dead ends written in two languages: a
 planned approach that repeats a dead end scored 0.51–0.71, same-topic
 queries with no real match up to 0.45.

@@ -113,7 +113,10 @@ export class LocalEmbeddingProvider implements EmbeddingProvider {
   // vectors): planned approaches that repeat a dead end scored 0.51–0.71,
   // same-topic queries with no real match up to 0.45. Recall searches longer
   // texts of every kind and stays wider.
-  readonly scores = { match: 0.47, recall: 0.35 };
+  // warn: measured on a real brain of 35 dead ends. Of 47 chat messages that
+  // call for no warning none scores above 0.568 against its nearest dead end;
+  // of 24 messages that repeat one, 23 score 0.577 or more.
+  readonly scores = { match: 0.47, recall: 0.35, warn: 0.57 };
   private extractor: Promise<Extractor> | null = null;
   private failure: { at: number; error: Error } | null = null;
   private readonly loader: TransformersLoader;

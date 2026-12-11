@@ -31,6 +31,25 @@ Start a new session in your MCP client (or restart `shinobi serve`) and `mcp__sh
 
 While developing, keep the file in your own repository and point `SHINOBI_PLUGINS_DIR` at that folder: every `.js` and `.mjs` file directly in it is loaded. Shinobi never loads plugins from the working directory or from `node_modules`.
 
+## Trying a plugin
+
+```sh
+shinobi plugin check hello-world.mjs --call plugin_hello_world name=Ada
+```
+
+loads the file into a throwaway Shinobi (an empty database, none of your
+settings) and prints what it adds: tools and their arguments, pages as the
+dashboard would draw them, schedules, the morning brief, notifications it
+sent. Everything that is wrong is listed at the end, and the exit code is 1.
+
+| Option | What it does |
+| --- | --- |
+| `--call <tool> [name=value ...]` | Runs a tool. Values are text; the tool's schema turns them into numbers and so on. |
+| `--run <schedule>` | Runs a schedule now. |
+
+Both can be repeated and run in the order given; pages are drawn after them.
+Without Shinobi installed: `npx -y @shinobiapps/shinobi plugin check …`.
+
 ## Naming
 
 Plugin tools MUST match `/^plugin_[a-z][a-z0-9_]*$/`. Names without the `plugin_` prefix are rejected at registration time.

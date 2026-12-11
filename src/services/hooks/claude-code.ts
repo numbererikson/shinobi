@@ -13,7 +13,8 @@
 // logged as activity `dead_end_hook`, which is how usefulness gets measured.
 
 import { recordActivity } from '../../models/activity.js';
-import { checkDeadEnds, deadEndsForText, type DeadEnd } from '../../models/dead_ends.js';
+import { checkDeadEnds, type DeadEnd } from '../../models/dead_ends.js';
+import { deadEndsToWarnOf } from '../dead-ends/find.js';
 import { getGlobalConventions } from '../../models/global_context.js';
 import { normalizeFilePath } from '../../lib/paths.js';
 import { describeSilentDevice, silentDevices } from '../push/silent.js';
@@ -91,11 +92,12 @@ export function formatDeadEnds(intro: string, items: DeadEnd[]): string {
   return [
     `Shinobi: ${intro}`,
     ...lines,
-    'Do not repeat these unless you know what is different now. If one no longer applies, mark it with update_dead_end (obsolete + reason).',
+    'Do not repeat these unless you know what is different now. If one no longer applies, mark it with update_dead_end (obsolete + reason). ' +
+      'Otherwise tell Shinobi once whether the warning was useful: update_dead_end with helped true (it changes what you do) or false (it does not fit this task).',
   ].join('\n');
 }
 
-export function handleClaudeCodeHook(input: ClaudeCodeHookInput): ClaudeCodeHookOutput | null {
+export async function handleClaudeCodeHook(input: ClaudeCodeHookInput): Promise<ClaudeCodeHookOutput | null> {
   const event = input.hook_event_name ?? '';
   const session = input.session_id ?? 'unknown';
 
@@ -124,7 +126,7 @@ export function handleClaudeCodeHook(input: ClaudeCodeHookInput): ClaudeCodeHook
   if (event === 'UserPromptSubmit' && typeof input.prompt === 'string') {
     const text = userText(input.prompt);
     if (!text) return null;
-    items = deadEndsForText(text).filter((d) => firstTime(`${session}:${d.id}`));
+    items = (await deadEndsToWarnOf(text)).filter((d) => firstTime(`${session}:${d.id}`));
     intro = 'past failures that look related to this task:';
     subject = text.slice(0, 120);
   } else if (event === 'PostToolUse' && EDIT_TOOLS.has(input.tool_name ?? '')) {
@@ -144,14 +146,16 @@ export function handleClaudeCodeHook(input: ClaudeCodeHookInput): ClaudeCodeHook
 
   if (items.length === 0) return null;
   try {
-    recordActivity({
-      project_id: items[0]!.project_id,
-      session_id: session,
-      action_type: 'dead_end_hook',
-      action_details: `[${event}] ${items.map((d) => `#${d.id}`).join(', ')} ← ${subject}`.slice(0, 300),
-      entity_type: 'dead_end',
-      entity_id: items[0]!.id,
-    });
+    for (const d of items) {
+      recordActivity({
+        project_id: d.project_id,
+        session_id: session,
+        action_type: 'dead_end_hook',
+        action_details: `[${event}] #${d.id} ← ${subject}`.slice(0, 300),
+        entity_type: 'dead_end',
+        entity_id: d.id,
+      });
+    }
   } catch {
     /* measurement must never break the hook */
   }

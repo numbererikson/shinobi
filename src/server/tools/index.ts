@@ -6,9 +6,11 @@ import { extractionTools } from './extraction.js';
 import { findingsTools } from './findings.js';
 import { gitTools } from './git.js';
 import { historyTools } from './history.js';
+import { learningTools } from './learning.js';
 import { noteTools } from './notes.js';
 import { notifyTools } from './notify.js';
 import { planTools } from './plans.js';
+import { pluginTools } from './plugins.js';
 import { projectTools } from './projects.js';
 import { recallTools } from './recall.js';
 import { allTools, appendTool, getTool, resetTools, toolNames } from './registry.js';
@@ -41,6 +43,8 @@ export function registerBuiltins(): void {
     ...systemTools,
     ...briefTools,
     ...findingsTools,
+    ...learningTools,
+    ...pluginTools,
   ]) {
     appendTool(tool);
   }

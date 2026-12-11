@@ -1,5 +1,5 @@
 import { recordActivity } from '../../models/activity.js';
-import { listStaleDeadEnds, listSuggestedDeadEnds, logDeadEnd, setDeadEndObsolete, type DeadEndDependency } from '../../models/dead_ends.js';
+import { getDeadEnd, listStaleDeadEnds, listSuggestedDeadEnds, logDeadEnd, setDeadEndObsolete, type DeadEndDependency } from '../../models/dead_ends.js';
 import { parseDependency } from '../../services/dead-ends/dependencies.js';
 import { findDeadEnds } from '../../services/dead-ends/find.js';
 import { reviewDeadEnd, type ReviewAction } from '../../services/dead-ends/suggest.js';
@@ -103,24 +103,40 @@ export const deadEndTools: ShinobiTool[] = [
     name: 'update_dead_end',
     description:
       'Mark a dead end as obsolete when it no longer applies (e.g. the dependency was upgraded or the bug fixed upstream), with the reason; ' +
-      'or make it active again. Obsolete dead ends keep their history but drop out of check_dead_ends and the Claude Code hooks.',
+      'or make it active again. Obsolete dead ends keep their history but drop out of check_dead_ends and the Claude Code hooks. ' +
+      'Also takes your verdict on a warning the hook gave you about it: helped true or false.',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'integer' },
         obsolete: { type: 'boolean', description: 'true = no longer applies; false = applies again' },
+        helped: { type: 'boolean', description: 'true = the warning changed what you do; false = it did not fit the task' },
         reason: { type: 'string', description: 'Why it no longer applies (required when obsolete is true)' },
       },
-      required: ['id', 'obsolete'],
+      required: ['id'],
       additionalProperties: false,
     },
     handler: (args) => {
       const id = requireNumber(args, 'id');
-      const obsolete = getBoolean(args, 'obsolete') === true;
+      const obsolete = getBoolean(args, 'obsolete');
+      const helped = getBoolean(args, 'helped');
       const reason = getString(args, 'reason');
+      if (obsolete === undefined && helped === undefined) throw new Error('pass obsolete (with reason), helped, or both');
       if (obsolete && !reason?.trim()) throw new Error('reason is required when marking a dead end obsolete');
-      const updated = setDeadEndObsolete(id, obsolete, reason?.trim() ?? null);
-      if (!updated) throw new Error(`dead end ${id} not found`);
+      const current = getDeadEnd(id);
+      if (!current) throw new Error(`dead end ${id} not found`);
+      if (helped !== undefined) {
+        recordActivity({
+          project_id: current.project_id,
+          session_id: null,
+          action_type: helped ? 'dead_end_helped' : 'dead_end_unhelpful',
+          action_details: `#${id}`,
+          entity_type: 'dead_end',
+          entity_id: id,
+        });
+      }
+      if (obsolete === undefined) return { id, helped };
+      const updated = setDeadEndObsolete(id, obsolete, reason?.trim() ?? null)!;
       recordActivity({
         project_id: updated.project_id,
         session_id: null,

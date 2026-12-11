@@ -70,14 +70,16 @@ Restart your editor or MCP client.
 
 If the server does not appear, run the command from `.mcp.json` yourself
 (`"/path/to/node" "/path/to/dist/cli.js" mcp`): it prints
-`shinobi mcp: server ready (46 tools)` when it starts correctly, or the
+`shinobi mcp: server ready (48 tools)` when it starts correctly, or the
 error. Stop it with Ctrl+C.
 
 ## 4. Tell the agent to use it
 
 Memory only pays off if the agent reads it at the start and writes to it as
-it works. Add this to your project's `CLAUDE.md` (or your client's rules
-file):
+it works. Shinobi says so to the client when it connects, and Claude Code
+passes that on to the agent: there is nothing to do. If your client does not,
+or the agent forgets, add this to your project's `CLAUDE.md` (or your
+client's rules file):
 
 ```markdown
 At the start of each session, call the shinobi `agent_bootstrap` tool for the
@@ -91,7 +93,20 @@ see step 8.
 
 ## 5. Your first project
 
-Tell your agent something like:
+Tell your agent:
+
+> Create a Shinobi project for this repository and learn from its git
+> history.
+
+The agent looks through the commits for approaches that were tried and then
+taken back, works out why, and shows you a short list. You say which ones are
+true (in the chat, or on the project's **Dead ends** page), and from then on
+Shinobi warns before one of them is tried again. Behind it is the tool
+`learn_from_history`: the agent runs `git` on your machine, so it works with a
+remote Shinobi too. What you neither confirm nor dismiss expires after 30
+days.
+
+For a piece of work, tell it something like:
 
 > Create a shinobi project "Payments refactor" with subtasks for: extract
 > the gateway interface, migrate the payment provider calls, add retry

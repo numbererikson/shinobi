@@ -91,6 +91,31 @@ type Status = {
 const mark = (b: { configured: boolean; ok?: boolean }) => (!b.configured ? '–' : b.ok ? '✓' : '✗');
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
+export interface RenderedBriefSection {
+  plugin: string;
+  id: string;
+  lines: string[];
+  error: string | null;
+}
+
+/** What each plugin has to say today, in the order of the brief. */
+export async function renderBriefSections(): Promise<RenderedBriefSection[]> {
+  const ordered = [...sections.values()]
+    .filter((s) => isModuleEnabled(s.plugin))
+    .sort((a, b) => (a.def.order ?? 100) - (b.def.order ?? 100) || a.plugin.localeCompare(b.plugin));
+  const out: RenderedBriefSection[] = [];
+  for (const s of ordered) {
+    const base = { plugin: s.plugin, id: s.def.id };
+    try {
+      const value = await withTimeout(Promise.resolve().then(() => s.def.render(s.api)), SECTION_TIMEOUT_MS, `brief '${s.def.id}'`);
+      out.push({ ...base, lines: sectionLines(value), error: null });
+    } catch (err) {
+      out.push({ ...base, lines: [], error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return out;
+}
+
 export async function composeBrief(now = new Date()): Promise<Brief> {
   const status = systemStatus(now) as unknown as Status;
   const lines: string[] = [];
@@ -101,17 +126,9 @@ export async function composeBrief(now = new Date()): Promise<Brief> {
     for (const p of status.problems) lines.push(`• ${short(p, MAX_LINE)}`);
   }
 
-  const ordered = [...sections.values()]
-    .filter((s) => isModuleEnabled(s.plugin))
-    .sort((a, b) => (a.def.order ?? 100) - (b.def.order ?? 100) || a.plugin.localeCompare(b.plugin));
-  for (const s of ordered) {
-    try {
-      const value = await withTimeout(Promise.resolve().then(() => s.def.render(s.api)), SECTION_TIMEOUT_MS, `brief '${s.def.id}'`);
-      lines.push(...sectionLines(value));
-    } catch (err) {
-      stderr.write(`brief: section ${s.plugin}:${s.def.id} failed: ${err instanceof Error ? err.message : String(err)}\n`);
-      lines.push(`(${moduleDisplayName(s.plugin)}: not available)`);
-    }
+  for (const s of await renderBriefSections()) {
+    if (s.error !== null) stderr.write(`brief: section ${s.plugin}:${s.id} failed: ${s.error}\n`);
+    lines.push(...(s.error === null ? s.lines : [`(${moduleDisplayName(s.plugin)}: not available)`]));
   }
 
   const { github, disk } = status.backups;

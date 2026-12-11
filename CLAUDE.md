@@ -52,7 +52,8 @@ Each smoke script works in its own throwaway directory
 ## Layout
 
 - `src/cli.ts` — command dispatch (`init`, `mcp`, `dashboard`, `serve`,
-  `migrate`, `sync`, `embed`, `token`, `cost`, `digest`, `dispatch`, `swarm`)
+  `migrate`, `sync`, `embed`, `token`, `cost`, `digest`, `dispatch`, `swarm`,
+  `plugin`)
 - `src/commands/` — one module per CLI command
 - `src/server/` — MCP server: tool definitions (`server/tools/`) + stdio and
   HTTP (`server/http.ts`) transports

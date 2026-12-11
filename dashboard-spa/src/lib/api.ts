@@ -137,6 +137,8 @@ export interface ProjectSnapshot {
   subtasks: Subtask[];
   decisions: Decision[];
   dead_ends: DeadEnd[];
+  /** What warnings about them came to in the last 30 days. Missing on a server that does not count it. */
+  dead_end_warnings?: { given: number; helped: number; unhelpful: number };
   notes: Note[];
   activity: ActivityRow[];
   sessions: Session[];
@@ -353,6 +355,12 @@ export interface PushSubscriptionRow {
   unconfirmed_since?: string | null;
   /** The stable id of the browser profile that subscribed (see lib/push.ts). */
   device_id?: string | null;
+  /**
+   * Set when the device's browser shows pushes by itself: the origin it uses
+   * the dashboard under. Such a device confirms nothing. Missing on a server
+   * that does not send pushes that way.
+   */
+  declarative_origin?: string | null;
 }
 
 export interface Approval {
@@ -393,6 +401,8 @@ export interface InboxNotification {
    * means none did; absent on a server that does not record it.
    */
   devices_shown?: number | null;
+  /** How many of the accepted devices can confirm at all. Null or absent: all of them. */
+  devices_confirming?: number | null;
 }
 
 export function listNotifications(): Promise<{ notifications: InboxNotification[]; unread: number }> {
@@ -424,6 +434,8 @@ export function postPushSubscription(input: {
   keys: { p256dh: string; auth: string };
   device_label?: string;
   device_id?: string;
+  /** This browser shows pushes by itself (see lib/push.ts). */
+  declarative: boolean;
 }): Promise<{ ok: boolean; subscription: PushSubscriptionRow }> {
   return jsonFetch('/api/push/subscribe', { method: 'POST', body: JSON.stringify(input) });
 }
@@ -714,6 +726,26 @@ export interface PluginFileInfo {
   pending_restart: boolean;
   /** The version the installed file declares; null when it declares none. */
   version?: string | null;
+  /** An agent wrote it (propose_plugin): it came from no address. */
+  by_agent?: boolean;
+}
+
+/** A plugin an agent wrote that waits for the owner. */
+export interface PluginProposal {
+  id: number;
+  file: string;
+  title: string;
+  description: string;
+  code: string;
+  /** The hash of `code`; sent back on install. */
+  sha256: string;
+  created_at: string;
+  /** Tools the code registers. */
+  tools: string[];
+  /** What else the code appears to do; `careful`: worth a second look. */
+  notes: Array<{ text: string; careful: boolean }>;
+  /** An earlier version of it is installed. */
+  replaces: boolean;
 }
 
 export interface CatalogPlugin {
@@ -768,6 +800,18 @@ export function updatePluginFile(file: string): Promise<PluginFileActionResponse
 
 export function removePluginFile(file: string): Promise<PluginFileActionResponse> {
   return jsonFetch(`/api/plugins/files/${encodeURIComponent(file)}`, { method: 'DELETE' });
+}
+
+export function listPluginProposals(): Promise<{ proposals: PluginProposal[] }> {
+  return jsonFetch('/api/plugins/proposals');
+}
+
+export function installPluginProposal(id: number, sha256: string): Promise<PluginFileActionResponse> {
+  return jsonFetch(`/api/plugins/proposals/${id}/install`, { method: 'POST', body: JSON.stringify({ sha256 }) });
+}
+
+export function dismissPluginProposal(id: number): Promise<PluginFileActionResponse> {
+  return jsonFetch(`/api/plugins/proposals/${id}`, { method: 'DELETE' });
 }
 
 export function restartShinobi(): Promise<PluginFileActionResponse> {

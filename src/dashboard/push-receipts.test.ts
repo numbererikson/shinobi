@@ -117,6 +117,28 @@ describe('POST /api/push/subscribe', () => {
     ]);
   });
 
+  it('remembers the address of a device that shows notifications by itself', async () => {
+    const post = (body: object, origin: string | null = BASE) => {
+      const init = owner('POST', { endpoint: PHONE, keys, ...body });
+      return req('/api/push/subscribe', { ...init, headers: { ...init.headers, ...(origin === null ? {} : { Origin: origin }) } });
+    };
+    const stored = () => listSubscriptions()[0]!.declarative_origin;
+
+    await post({ declarative: true });
+    expect(stored()).toBe(BASE);
+    await post({}); // the service worker does not say
+    expect(stored()).toBe(BASE);
+    await post({ declarative: false });
+    expect(stored()).toBeNull();
+    // Without an address to open it stays a classic push.
+    for (const origin of [null, 'null', 'ftp://shinobi.example.com', `${BASE}/path`]) {
+      await post({ declarative: true }, origin);
+      expect(stored(), String(origin)).toBeNull();
+    }
+    await post({ declarative: 'yes' });
+    expect(stored()).toBeNull();
+  });
+
   it('refuses what cannot be a push subscription', async () => {
     for (const bad of [
       { keys },

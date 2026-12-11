@@ -7,7 +7,7 @@ import { hydrate } from './dead_ends-helpers.js';
 /** `confirmed`: a known failure. `suggested`: Shinobi noticed a likely one; waits for confirm or dismiss. */
 export type DeadEndStatus = 'confirmed' | 'suggested';
 /** Where a dead end came from. */
-export type DeadEndSource = 'manual' | 'github_pr' | 'git_revert' | 'closeout';
+export type DeadEndSource = 'manual' | 'github_pr' | 'git_revert' | 'closeout' | 'git_history';
 
 export interface DeadEndRow {
   id: number;
@@ -151,6 +151,28 @@ export interface ConfirmDeadEndPatch {
   failure_reason?: string;
   never_retry?: boolean;
   dependencies?: DeadEndDependency[];
+}
+
+/** A commit hash in lower case, or null when it is not one (7 to 40 hex characters). */
+export function normalizeCommit(value: string): string | null {
+  const hash = value.trim().toLowerCase();
+  return /^[0-9a-f]{7,40}$/.test(hash) ? hash : null;
+}
+
+/**
+ * The dead end of a project that came from this commit: from its git history,
+ * or from the GitHub webhook when the commit was pushed. The same commit may
+ * have been named by a shorter or a longer hash.
+ */
+export function deadEndFromCommit(projectId: number, commit: string): DeadEnd | null {
+  const rows = getDb()
+    .prepare<[number, string], DeadEndRow>("SELECT * FROM dead_ends WHERE project_id = ? AND source IN ('git_history', 'git_revert') AND source_ref LIKE ?")
+    .all(projectId, `%@${commit.slice(0, 7)}%`);
+  const row = rows.find((r) => {
+    const known = r.source_ref!.slice(r.source_ref!.lastIndexOf('@') + 1);
+    return known.startsWith(commit) || commit.startsWith(known);
+  });
+  return row ? hydrate(row) : null;
 }
 
 /** Accept a suggestion as a dead end, optionally rewording it. Confirming a confirmed one only applies the patch. */
@@ -380,43 +402,64 @@ function wordMatches(token: string, words: Set<string>): boolean {
   return false;
 }
 
+/** Words a text has to share with a dead end before it counts as related. */
+const MIN_SHARED_WORDS = 2;
+
 /**
- * Confirmed, active dead ends relevant to a free-text task description (e.g.
- * the user's prompt; the hooks inject these, so suggestions stay out).
- * Full-text ranks ANY significant word, then keeps only rows sharing enough
- * distinct words with the text: at least `minShared` (default 2), and one in
- * five of the prompt's significant words for longer prompts, so a couple of
- * common words do not drag in unrelated failures.
+ * Confirmed, active dead ends that share words with a free text (the user's
+ * prompt): what a warning goes by when there is no embedding model to compare
+ * meanings. Full-text ranks ANY significant word, then keeps only rows whose
+ * approach shares enough distinct words with the text: at least
+ * MIN_SHARED_WORDS, and one in four of the significant words of a longer
+ * text. The failure reason does not count: it is long, and chat shares a few
+ * words with any long text.
  */
-export function deadEndsForText(text: string, options: { limit?: number; minShared?: number; projectId?: number } = {}): DeadEnd[] {
+export function deadEndsForText(text: string, limit = 3): DeadEnd[] {
   const tokens = significantTokens(text);
-  if (tokens.length === 0) return [];
-  const minShared = Math.min(options.minShared ?? 2, tokens.length);
-  const params: unknown[] = [ftsAnyQuery(tokens)];
-  let projectFilter = '';
-  if (options.projectId !== undefined) {
-    projectFilter = 'AND de.project_id = ?';
-    params.push(options.projectId);
-  }
-  params.push(50);
+  if (tokens.length < MIN_SHARED_WORDS) return [];
   const rows = getDb()
-    .prepare<unknown[], DeadEndRow>(
+    .prepare<[string], DeadEndRow>(
       `SELECT de.* FROM dead_ends de
        JOIN dead_ends_fts f ON de.id = f.rowid
-       WHERE dead_ends_fts MATCH ? ${projectFilter} ${lookupFilter({ confirmedOnly: true }, 'de.')}
+       WHERE dead_ends_fts MATCH ? ${lookupFilter({ confirmedOnly: true }, 'de.')}
        ORDER BY rank
-       LIMIT ?`,
+       LIMIT 50`,
     )
-    .all(...params);
+    .all(ftsAnyQuery(tokens));
   const folded = tokens.map(fold);
-  const needed = Math.max(minShared, Math.min(folded.length, Math.ceil(folded.length / 5)));
+  const needed = Math.max(MIN_SHARED_WORDS, Math.ceil(folded.length / 4));
   return rows
     .filter((row) => {
-      const words = new Set(fold(`${row.attempted_approach} ${row.failure_reason}`).split(/[^\p{L}\p{N}_]+/u).filter(Boolean));
+      const words = new Set(fold(row.attempted_approach).split(/[^\p{L}\p{N}_]+/u).filter(Boolean));
       return folded.filter((t) => wordMatches(t, words)).length >= needed;
     })
-    .slice(0, options.limit ?? 3)
+    .slice(0, limit)
     .map(hydrate);
+}
+
+/** Days of warnings that deadEndWarnings counts. */
+export const WARNINGS_DAYS = 30;
+
+export interface DeadEndWarnings {
+  /** Warnings the Claude Code hook gave an agent. */
+  given: number;
+  /** Warnings the agent then called useful, or not (update_dead_end, helped). */
+  helped: number;
+  unhelpful: number;
+}
+
+/** What the hook's warnings about a project's dead ends came to in the last WARNINGS_DAYS. */
+export function deadEndWarnings(projectId: number): DeadEndWarnings {
+  const rows = getDb()
+    .prepare<[number, string], { action_type: string; n: number }>(
+      `SELECT action_type, COUNT(*) AS n FROM activity
+       WHERE project_id = ? AND created_at >= datetime('now', ?)
+         AND action_type IN ('dead_end_hook', 'dead_end_helped', 'dead_end_unhelpful')
+       GROUP BY action_type`,
+    )
+    .all(projectId, `-${WARNINGS_DAYS} days`);
+  const count = (type: string): number => rows.find((r) => r.action_type === type)?.n ?? 0;
+  return { given: count('dead_end_hook'), helped: count('dead_end_helped'), unhelpful: count('dead_end_unhelpful') };
 }
 
 // ---- staleness: a recorded dependency changed -------------------------------------
