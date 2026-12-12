@@ -31,14 +31,22 @@ client (stdio) or restart `shinobi serve`.
 
 ## Have your agent write one
 
-Tell the agent what you want, in your own words:
+Shinobi has no AI of its own: the plugin is written by the agent you use
+with Shinobi, such as Claude Code. Tell it what you want, in your own words:
 
 > Make me a Shinobi plugin that counts the glasses of water I drink and
 > reminds me every two hours.
 
-It asks about what is unclear, writes the plugin, tries it, and proposes it
-(the tool `propose_plugin`). You get a notification, and the plugin waits on
-the dashboard's **Plugins** page under **Made for you**, with:
+Not at the keyboard? Write it on the dashboard's **Plugins** page under
+**Make a wish**. It waits there until you tell the agent: copy the message
+next to the wish into a chat, or just write "Make my Shinobi wish". Claude
+Code with the [Shinobi hooks](claude-code-hooks.md) brings it up by itself
+when a session starts. The wish is gone from the page once the agent has
+proposed a plugin for it.
+
+The agent asks about what is unclear, writes the plugin, tries it, and
+proposes it (the tool `propose_plugin`). You get a notification, and the
+plugin waits at the top of the **Plugins** page under **Made for you**, with:
 
 - what it does, and what it touches: where it goes online, whether it reads
   files or settings on the server, runs on a schedule, sends notifications;

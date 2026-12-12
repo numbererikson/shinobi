@@ -125,7 +125,7 @@ reasons, and the approaches that already failed.
 | Before a new approach | `check_dead_ends`: "we tried this, it failed because…" |
 | An architectural choice is made | `log_decision` with the rationale |
 | An approach failed | `log_dead_end` (optionally `never_retry`) |
-| Session end | `session_closeout`: summary, changed files, completed tasks |
+| Session end | `session_closeout`: summary, changed files, completed tasks; what the session taught waits on the **Learned** page for you to keep or forget |
 
 ## 7. The dashboard
 

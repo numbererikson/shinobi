@@ -3,23 +3,24 @@ import { AlertCircle, Package, RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { PluginFiles } from '../components/PluginFiles';
 import { PluginProposals } from '../components/PluginProposals';
+import { PluginWishes } from '../components/PluginWishes';
 import { Badge } from '../components/ui/Badge';
 import { Loading } from '../components/ui/Loading';
-import { errorMessage, listPluginProposals, listPlugins, type PluginProposal, type PluginsResponse } from '../lib/api';
+import { errorMessage, listPluginProposals, listPlugins, type PluginProposal, type PluginWish, type PluginsResponse } from '../lib/api';
 
 export function Plugins() {
   const [state, setState] = useState<PluginsResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  /** Null: not known yet, or a server without proposals. */
-  const [proposals, setProposals] = useState<PluginProposal[] | null>(null);
+  /** Null: not known yet. */
+  const [made, setMade] = useState<{ proposals: PluginProposal[]; wishes: PluginWish[] } | null>(null);
   /** Another number draws the list of installed files anew: an install changed it. */
   const [filesKey, setFilesKey] = useState(0);
 
-  const loadProposals = useCallback(async () => {
+  const loadMade = useCallback(async () => {
     try {
-      setProposals((await listPluginProposals()).proposals);
+      setMade(await listPluginProposals());
     } catch {
-      setProposals(null);
+      setMade(null);
     }
   }, []);
 
@@ -35,8 +36,14 @@ export function Plugins() {
 
   useEffect(() => {
     void refresh();
-    void loadProposals();
-  }, [refresh, loadProposals]);
+    void loadMade();
+    // The agent's notification may bring back a page that was open all along.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void loadMade();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refresh, loadMade]);
 
   const loaded = state?.loaded ?? [];
 
@@ -47,19 +54,22 @@ export function Plugins() {
           <Package className="w-6 h-6 text-accent" /> Plugins
         </h1>
         <p className="text-text-muted text-xs mt-1">
-          A plugin is a single file that adds tools and pages to Shinobi. Have your agent write one, or install one from the catalog or a URL; it loads at the
-          next restart.
+          A plugin is a single file that adds tools and pages to Shinobi. Wish for one, or install one from the catalog or a URL; it loads at the next
+          restart.
         </p>
       </header>
 
-      {proposals && (
-        <PluginProposals
-          proposals={proposals}
-          onChange={() => {
-            setFilesKey((key) => key + 1);
-            void loadProposals();
-          }}
-        />
+      {made && (
+        <>
+          <PluginProposals
+            proposals={made.proposals}
+            onChange={() => {
+              setFilesKey((key) => key + 1);
+              void loadMade();
+            }}
+          />
+          <PluginWishes wishes={made.wishes} explain={made.wishes.length === 0 && made.proposals.length === 0} onChange={() => void loadMade()} />
+        </>
       )}
 
       <PluginFiles key={filesKey} />

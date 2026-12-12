@@ -1,9 +1,20 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+// What session_closeout leaves to keep or forget is announced by a push: recorded here, never sent.
+const pushed: Array<{ title: string; body: string; tag?: string; url?: string }> = [];
+vi.mock('../../services/push/web-push.js', async (original) => ({
+  ...(await original<typeof import('../../services/push/web-push.js')>()),
+  sendPushSafe: async (n: { title: string; body: string; tag?: string; url?: string }) => {
+    pushed.push(n);
+    return { total: 1, succeeded: 1, failed: 0, pruned_endpoints: [], error: null };
+  },
+}));
+
 import { applyPendingMigrations } from '../../lib/migrations.js';
+import { listLearned } from '../../services/learned.js';
 import { closeDb } from '../../lib/db.js';
 import { getBoolean, getNumber, getNumberArray, getObject, getString, getStringArray, requireNumber, requireString } from './args.js';
 import { getTool, registerBuiltins } from './index.js';
@@ -14,6 +25,7 @@ let tmp: string;
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'shinobi-tools-'));
   process.env.SHINOBI_DB_PATH = join(tmp, 'test.db');
+  process.env.SHINOBI_CONFIG_DIR = tmp;
   // Keep recall/embedding on the local fulltext path: no provider probing.
   process.env.SHINOBI_EMBED_PROVIDER = 'none';
   applyPendingMigrations();
@@ -226,6 +238,62 @@ describe('suggested dead ends', () => {
     expect(closed.dead_ends[0]?.files_involved).toEqual(['src/poller.ts']);
     expect(closed.dead_ends[1]?.files_involved ?? []).toEqual([]);
     expect(closed.suggested_dead_ends[0]?.files_involved ?? []).toEqual([]);
+  });
+
+  it('closeout keeps proposed decisions as drafts and sends one notification for everything left to keep or forget', async () => {
+    pushed.length = 0;
+    const project = await call<{ id: number }>('create_project', { title: 'Learning' });
+    const closed = await call<{
+      decisions: unknown[];
+      proposed_decisions: { id: number; status: string; source: string; kind: string; files_touched: string[] | null }[];
+      suggested_dead_ends: unknown[];
+      next_action?: string;
+    }>('session_closeout', {
+      project_id: project.id,
+      summary: 'moved the jobs to a queue',
+      changed_files: ['src/queue.ts'],
+      proposed_decisions: [
+        { summary: 'One worker per queue', rationale: 'two workers took the same job', kind: 'architecture' },
+        { summary: 'Retry three times', rationale: 'the API drops one request in a hundred', files_touched: ['src/retry.ts'] },
+      ],
+      abandoned: [{ approach: 'Locking rows with SELECT FOR UPDATE', reason: 'SQLite has no row locks' }],
+    });
+    expect(closed.decisions).toEqual([]);
+    expect(closed.suggested_dead_ends).toHaveLength(1);
+    expect(closed.proposed_decisions).toHaveLength(2);
+    // Like a decision, a proposal explains the work the session did: it keeps the changed files.
+    expect(closed.proposed_decisions[0]).toMatchObject({ status: 'pending', source: 'closeout', kind: 'architecture', files_touched: ['src/queue.ts'] });
+    expect(closed.proposed_decisions[1]).toMatchObject({ kind: 'other', files_touched: ['src/retry.ts'] });
+
+    expect(pushed).toEqual([
+      {
+        title: '3 things to keep or forget',
+        body: 'Learning: One worker per queue · Retry three times · Locking rows with SELECT FOR UPDATE',
+        tag: `learned-${project.id}`,
+        url: '/learned',
+      },
+    ]);
+    expect(closed.next_action).toMatch(/3 thing\(s\) from this session wait on the Learned page of the dashboard \(a notification went to their phone\)/);
+
+    const learned = listLearned();
+    expect(learned.decisions.filter((d) => d.project_id === project.id).map((d) => d.summary).sort()).toEqual(['One worker per queue', 'Retry three times']);
+    expect(learned.dead_ends.filter((d) => d.project_id === project.id).map((d) => d.project_title)).toEqual(['Learning']);
+
+    await expect(
+      call('session_closeout', { project_id: project.id, summary: 'x', proposed_decisions: [{ summary: 'a', rationale: 'b', kind: 'whim' }] }),
+    ).rejects.toThrow(/invalid decision kind: whim/);
+  });
+
+  it('closeout with nothing left to keep or forget sends no notification', async () => {
+    pushed.length = 0;
+    const project = await call<{ id: number }>('create_project', { title: 'Nothing to learn' });
+    const closed = await call<{ next_action?: string }>('session_closeout', {
+      project_id: project.id,
+      summary: 'a small fix',
+      decisions: [{ summary: 'Fix the typo in place', rationale: 'the user asked for it' }],
+    });
+    expect(pushed).toEqual([]);
+    expect(closed.next_action).toBeUndefined();
   });
 
   it('update_project maps GitHub repositories; get_project shows them', async () => {

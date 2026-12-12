@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-12
+
+### Added
+
+- **Make a wish on the Plugins page.** Write what Shinobi should be able to
+  do, also from your phone, and it waits there for your agent: Claude Code
+  with the Shinobi hooks offers to make it, and any other agent does when you
+  paste the message next to the wish. The page explains in four steps how a
+  wish becomes a plugin, and who makes it.
+- **Shinobi learns by itself.** At the end of a session your agent proposes
+  what it learned and you have not confirmed: decisions a later session
+  should know about (`session_closeout(proposed_decisions)`, new) and
+  approaches it gave up (`abandoned`). Your phone gets one notification for
+  them. The new **Learned** page lists everything that waits, from every
+  project and also from GitHub, with **Keep** and **Forget**, and explains
+  in four steps how it works. The sidebar and the morning brief count what
+  waits.
+
+### Changed
+
+- **Keep or Forget.** A suggested dead end on a project's Dead Ends tab is
+  kept or forgotten, with the same buttons as on the Learned page (before:
+  Confirm dead end, Dismiss).
+
+### Fixed
+
+- **A decision kept from a draft is found by meaning at once.** Approving a
+  draft did not compute its embedding, so `recall` and the dead-end checks
+  by meaning found it only after the server restarted.
+- **Coloured labels show their colour.** A label meant to stand out (a
+  pending approval, a suggested dead end, an approved or rejected draft,
+  "this device") came out grey, or as light text on yellow.
+
 ## [0.22.0] — 2026-12-11
 
 ### Upgrade notes

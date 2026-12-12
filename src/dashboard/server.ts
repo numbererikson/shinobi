@@ -48,6 +48,7 @@ import { listLoadedPlugins } from '../services/plugins/state.js';
 import { listPluginPages, renderPluginPage, runPluginPageAction } from '../services/plugins/pages.js';
 import { runPluginPushAction } from '../services/plugins/notify.js';
 import { dismissProposal, installProposal, listProposals } from '../services/plugins/proposals.js';
+import { addPluginWish, listPluginWishes, removePluginWish } from '../models/plugin_wishes.js';
 import { startPluginScheduler } from '../services/plugins/schedules.js';
 import { registerOAuthRoutes } from './oauth.js';
 import { createRequestGuard } from './request-guard.js';
@@ -76,12 +77,8 @@ import { listSavedDigests, runDigest } from '../commands/digest.js';
 import { startDigestScheduler } from '../services/digest/scheduler.js';
 import { startBackupScheduler } from '../services/backup/watch.js';
 import { startBriefScheduler } from '../services/brief/brief.js';
-import {
-  approveDraft,
-  countDraftsByStatus,
-  listDrafts,
-  rejectDraft,
-} from '../models/decision_drafts.js';
+import { countDraftsByStatus, listDrafts } from '../models/decision_drafts.js';
+import { forgetDecisionDraft, keepDecisionDraft, listLearned } from '../services/learned.js';
 import { syncPull, syncPush } from '../commands/sync.js';
 import { loadConfig } from '../lib/config.js';
 import { addNote } from '../models/notes.js';
@@ -282,6 +279,9 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
   // The catch-all at the bottom handles them; specific JSON / API routes registered
   // below are matched before the catch-all.
 
+  // What Shinobi learned and waits to be kept or forgotten, from every project.
+  app.get('/api/learned', (c) => c.json(listLearned()));
+
   app.post('/api/decision-drafts/:id/approve', async (c) => {
     const id = Number(c.req.param('id'));
     let body: Record<string, unknown> = {};
@@ -291,7 +291,7 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
       // empty body is fine — use draft fields as-is
     }
     try {
-      const result = approveDraft(id, body);
+      const result = await keepDecisionDraft(id, body);
       if (!result) return c.json({ ok: false, error: 'draft not found' }, 404);
       return c.json({ ok: true, decision_id: result.decisionId, draft: result.draft });
     } catch (err) {
@@ -302,7 +302,7 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
   app.post('/api/decision-drafts/:id/reject', (c) => {
     const id = Number(c.req.param('id'));
     try {
-      const draft = rejectDraft(id);
+      const draft = forgetDecisionDraft(id);
       if (!draft) return c.json({ ok: false, error: 'draft not found' }, 404);
       return c.json({ ok: true, draft });
     } catch (err) {
@@ -1115,9 +1115,30 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     }
   });
 
-  // Plugins an agent wrote (propose_plugin). Behind the dashboard's own
-  // sign-in: an agent token cannot read, install or dismiss one.
-  app.get('/api/plugins/proposals', (c) => c.json({ proposals: listProposals() }));
+  // Plugins the owner wished for, and those an agent wrote (propose_plugin).
+  // Behind the dashboard's own sign-in: an agent token cannot read, install or
+  // dismiss one, nor wish for one.
+  app.get('/api/plugins/proposals', (c) => c.json({ proposals: listProposals(), wishes: listPluginWishes() }));
+
+  app.post('/api/plugins/wishes', async (c) => {
+    let body: { wish?: unknown };
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'invalid JSON body' }, 400);
+    }
+    if (typeof body.wish !== 'string') return c.json({ ok: false, error: 'wish required' }, 400);
+    try {
+      return c.json({ ok: true, wish: addPluginWish(body.wish) });
+    } catch (err) {
+      return c.json({ ok: false, error: errorText(err) }, 400);
+    }
+  });
+
+  app.delete('/api/plugins/wishes/:id', (c) => {
+    removePluginWish(Number(c.req.param('id')));
+    return c.json({ ok: true });
+  });
 
   app.post('/api/plugins/proposals/:id/install', async (c) => {
     let body: { sha256?: unknown };

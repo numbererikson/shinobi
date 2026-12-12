@@ -1,7 +1,7 @@
 {
   "name": "shinobi",
   "displayName": "Shinobi",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "description": "Persistent memory for coding agents: tasks, decisions and dead ends over MCP, your working rules at the start of every session, and past failures the moment they become relevant.",
   "author": { "name": "Tomislav Krizan" },
   "homepage": "https://shinobi-apps.com/shinobi",

@@ -5,6 +5,7 @@ import { countDeadEnds, listStaleDeadEnds, listSuggestedDeadEnds, logDeadEnd } f
 import { parseDependency } from '../../services/dead-ends/dependencies.js';
 import { findDeadEnds } from '../../services/dead-ends/find.js';
 import { recordSuggestion } from '../../services/dead-ends/suggest.js';
+import { createDraft } from '../../models/decision_drafts.js';
 import { decisionsForFile, listDecisions, logDecision, type DecisionKind } from '../../models/decisions.js';
 import { addNote } from '../../models/notes.js';
 import { getLatestPlan, listPlanVersions, savePlan } from '../../models/plans.js';
@@ -12,6 +13,7 @@ import { getProject } from '../../models/projects.js';
 import { bulkCreateSubtasks, claimSubtask, completeSubtask, getSubtask, nextTask, type CreateSubtaskInput } from '../../models/subtasks.js';
 import { embedText, updateRowEmbedding } from '../../services/embedding/store.js';
 import { persistSummary, summarizeProject } from '../../services/extraction/session-summarizer.js';
+import { notifyLearned } from '../../services/learned.js';
 import { getBoolean, getNumber, getNumberArray, getString, getStringArray, requireNumber, requireString } from './args.js';
 import type { ShinobiTool } from './types.js';
 
@@ -185,7 +187,9 @@ export const workflowTools: ShinobiTool[] = [
     name: 'session_closeout',
     description:
       'Finish an agent work session in one call. Records summary, changed files, completed tasks, decisions, dead ends, optional plan snapshot, and follow-up tasks. ' +
-      'List in abandoned every approach you tried this session and gave up on (even without a clear reason): each becomes a suggested dead end for the user to confirm or dismiss.',
+      'decisions and dead_ends are recorded as they are: use them for what the user decided or confirmed. ' +
+      'What the session taught that the user has not confirmed goes to the user, who keeps or forgets each on the Learned page of the dashboard (their phone gets one notification): ' +
+      'in proposed_decisions the choices a later session should know about, in abandoned every approach you tried and gave up on (even without a clear reason).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -205,6 +209,21 @@ export const workflowTools: ShinobiTool[] = [
               alternatives_considered: { type: 'string' },
               files_touched: { type: 'array', items: { type: 'string' } },
               tags: { type: 'array', items: { type: 'string' } },
+            },
+            required: ['summary', 'rationale'],
+          },
+        },
+        proposed_decisions: {
+          type: 'array',
+          description: 'Choices made this session that a later session should know about and the user has not confirmed. The user keeps (it becomes a decision) or forgets each.',
+          items: {
+            type: 'object',
+            properties: {
+              summary: { type: 'string', description: 'The choice, in one sentence' },
+              rationale: { type: 'string', description: 'Why, so that the user can judge it on a phone' },
+              kind: { type: 'string', enum: [...DECISION_KINDS] },
+              alternatives_considered: { type: 'string' },
+              files_touched: { type: 'array', items: { type: 'string' }, description: 'Left out: the changed_files' },
             },
             required: ['summary', 'rationale'],
           },
@@ -229,7 +248,7 @@ export const workflowTools: ShinobiTool[] = [
         },
         abandoned: {
           type: 'array',
-          description: 'Approaches tried this session and given up on. Recorded as suggested dead ends (confirmed ones go in dead_ends).',
+          description: 'Approaches tried this session and given up on. The user keeps (it becomes a dead end) or forgets each; what the user confirmed goes in dead_ends.',
           items: {
             type: 'object',
             properties: {
@@ -366,7 +385,7 @@ export const workflowTools: ShinobiTool[] = [
         const { dead } = await recordSuggestion({
           project_id: projectId,
           attempted_approach: requiredString(row, 'approach'),
-          failure_reason: reason ?? 'Abandoned during a session; the reason was not recorded. Confirm it with the reason, or dismiss it.',
+          failure_reason: reason ?? 'Given up during a session; the reason was not recorded.',
           files_involved: optionalStringArray(row, 'files_involved') ?? [],
           claude_session_id: sessionId,
           evidence: reason ? `Abandoned in a session: ${reason}` : 'Abandoned in a session.',
@@ -374,6 +393,37 @@ export const workflowTools: ShinobiTool[] = [
         });
         suggested.push(dead);
       }
+
+      const proposed = [];
+      for (const row of objectArray(args, 'proposed_decisions')) {
+        const kind = optionalString(row, 'kind');
+        if (kind && !DECISION_KINDS.includes(kind as DecisionKind)) {
+          throw new Error(`invalid decision kind: ${kind}`);
+        }
+        const draft = createDraft({
+          project_id: projectId,
+          session_id: sessionId ?? null,
+          kind: kind as DecisionKind | undefined,
+          summary: requiredString(row, 'summary'),
+          rationale: requiredString(row, 'rationale'),
+          alternatives_considered: optionalString(row, 'alternatives_considered'),
+          files_touched: optionalStringArray(row, 'files_touched') ?? changedFiles,
+          source: 'closeout',
+        });
+        recordActivity({
+          project_id: projectId,
+          session_id: sessionId,
+          action_type: 'decision_proposed',
+          action_details: draft.summary.slice(0, 200),
+          entity_type: 'decision_draft',
+          entity_id: draft.id,
+        });
+        proposed.push(draft);
+      }
+
+      // What waits for the user: one notification, so the phone does not buzz per item.
+      const toReview = [...proposed.map((d) => d.summary), ...suggested.map((d) => d.attempted_approach)];
+      const pushed = await notifyLearned(project, toReview);
 
       const nextTaskInputs: CreateSubtaskInput[] = objectArray(args, 'next_tasks').map((row, index) => ({
         project_id: projectId,
@@ -455,11 +505,20 @@ export const workflowTools: ShinobiTool[] = [
         decisions,
         dead_ends: deadEnds,
         suggested_dead_ends: suggested,
+        proposed_decisions: proposed,
         next_tasks: nextTasks,
         plan,
         compressed_summary: compressed,
         summary_skip_reason: summarySkipReason,
         summary_fallback_persisted: summaryFallbackPersisted,
+        ...(toReview.length > 0
+          ? {
+              next_action:
+                `Tell the user in one sentence that ${toReview.length} thing(s) from this session wait on the Learned page of the dashboard` +
+                (pushed && pushed.succeeded > 0 ? ' (a notification went to their phone)' : '') +
+                ': Keep and Shinobi remembers it, Forget and it is gone.',
+            }
+          : {}),
       };
     },
   },

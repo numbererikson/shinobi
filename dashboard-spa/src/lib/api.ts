@@ -13,6 +13,7 @@ import type {
   SyncStatusResponse,
   Context as ContextRow,
   DeadEnd,
+  Learned,
   Note,
 } from './types';
 
@@ -241,6 +242,13 @@ export function patchSubtask(id: number, patch: Partial<Pick<Subtask, 'status'>>
 export function patchDecisionStatus(id: number, status: DecisionStatus): Promise<{ ok: boolean; decision: Decision | null }> {
   return jsonFetch(`/api/decisions/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
 }
+
+export function getLearned(): Promise<Learned> {
+  return jsonFetch('/api/learned');
+}
+
+/** Sent after something on the Learned page was kept or forgotten: the sidebar count follows. */
+export const LEARNED_CHANGED = 'shinobi:learned-changed';
 
 export function getDecisionDrafts(projectId: number): Promise<{ drafts: DecisionDraft[]; counts: DraftCounts }> {
   return jsonFetch(`/api/projects/${projectId}/decision-drafts`);
@@ -748,6 +756,13 @@ export interface PluginProposal {
   replaces: boolean;
 }
 
+/** A plugin the owner wished for, until an agent proposes one. */
+export interface PluginWish {
+  id: number;
+  wish: string;
+  created_at: string;
+}
+
 export interface CatalogPlugin {
   id: string;
   name: string;
@@ -802,8 +817,16 @@ export function removePluginFile(file: string): Promise<PluginFileActionResponse
   return jsonFetch(`/api/plugins/files/${encodeURIComponent(file)}`, { method: 'DELETE' });
 }
 
-export function listPluginProposals(): Promise<{ proposals: PluginProposal[] }> {
+export function listPluginProposals(): Promise<{ proposals: PluginProposal[]; wishes: PluginWish[] }> {
   return jsonFetch('/api/plugins/proposals');
+}
+
+export function addPluginWish(wish: string): Promise<{ ok: boolean; wish: PluginWish }> {
+  return jsonFetch('/api/plugins/wishes', { method: 'POST', body: JSON.stringify({ wish }) });
+}
+
+export function removePluginWish(id: number): Promise<PluginFileActionResponse> {
+  return jsonFetch(`/api/plugins/wishes/${id}`, { method: 'DELETE' });
 }
 
 export function installPluginProposal(id: number, sha256: string): Promise<PluginFileActionResponse> {

@@ -6,7 +6,7 @@ context by itself:
 
 | When | What the agent gets |
 | --- | --- |
-| A session starts, resumes or is compacted (`SessionStart`) | Your working rules for every project (`update_conventions`, or **Conventions** in the dashboard). Also, when a device of yours is sent notifications and confirms showing none, a note that asks the agent to tell you. Nothing when there is neither. |
+| A session starts, resumes or is compacted (`SessionStart`) | Your working rules for every project (`update_conventions`, or **Conventions** in the dashboard). Also, when a device of yours is sent notifications and confirms showing none, a note that asks the agent to tell you, and the plugins you wished for on the dashboard's **Plugins** page, for the agent to offer to make (each at most once in 12 hours). Nothing when there is none of these. |
 | You send a prompt (`UserPromptSubmit`) | Up to three dead ends that mean nearly the same as the prompt: a closer match than `check_dead_ends` asks for ([cut-offs](embedding-providers.md)). Without an embedding model: those whose approach shares at least two significant words with it, and one in four of its words for longer prompts. Text the harness injects (system reminders, task and PR notifications, a subagent's report, a local command's output) is ignored. |
 | The agent edits a file (`PostToolUse` on Edit/Write/MultiEdit/NotebookEdit) | Dead ends recorded for that file. A bare name such as `README.md` on a dead end matches only that path, not every README. |
 

@@ -16,6 +16,7 @@ import { closeDb, getDb } from '../lib/db.js';
 import { applyPendingMigrations } from '../lib/migrations.js';
 import { callChecked } from '../lib/validate-args.js';
 import { createAgentToken } from '../models/agent_tokens.js';
+import { listPluginWishes } from '../models/plugin_wishes.js';
 import { listProposals } from '../services/plugins/proposals.js';
 import { pluginTools } from '../server/tools/plugins.js';
 import { buildApp } from './server.js';
@@ -44,7 +45,7 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  getDb().exec('DELETE FROM plugin_proposals; DELETE FROM activity');
+  getDb().exec('DELETE FROM plugin_proposals; DELETE FROM plugin_wishes; DELETE FROM activity');
   pushed.length = 0;
 });
 
@@ -92,6 +93,7 @@ describe('propose_plugin', () => {
   });
 
   it('asks for what is missing', async () => {
+    expect(await asAgent({})).not.toHaveProperty('wishes');
     for (const missing of ['name', 'title', 'description']) {
       await expect(asAgent({ ...proposal, [missing]: undefined })).rejects.toThrow(/required next to code/);
     }
@@ -141,11 +143,54 @@ describe('the Plugins page', () => {
         ['/api/plugins/proposals', 'GET', undefined],
         [`/api/plugins/proposals/${p!.id}/install`, 'POST', { sha256: p!.sha256 }],
         [`/api/plugins/proposals/${p!.id}`, 'DELETE', undefined],
+        ['/api/plugins/wishes', 'POST', { wish: 'Count my glasses of water' }],
+        ['/api/plugins/wishes/1', 'DELETE', undefined],
       ] as const) {
         expect([401, 403], `${method} ${path}`).toContain((await req(path, method, body, token)).status);
       }
     }
     expect(await list()).toHaveLength(1);
+    expect(listPluginWishes()).toEqual([]);
     expect(installed()).toBe(false);
+  });
+});
+
+describe('a wish', () => {
+  const wishes = async () => ((await (await req('/api/plugins/proposals')).json()) as { wishes: Array<{ id: number; wish: string }> }).wishes;
+  const wish = async (text: unknown) => req('/api/plugins/wishes', 'POST', { wish: text });
+
+  it('waits on the page and for the agent, until a plugin for it is proposed', async () => {
+    expect((await wish('  Tell me when a price drops  ')).status).toBe(200);
+    await wish('Count my glasses of water');
+    const [first, second] = await wishes();
+    expect(first).toMatchObject({ wish: 'Tell me when a price drops' });
+    expect(await asAgent({})).toMatchObject({ wishes: [{ id: first!.id, wish: 'Tell me when a price drops' }, { id: second!.id }] });
+
+    // Not yet: the agent's code was refused.
+    await expect(asAgent({ ...proposal, code: 'export default function register( {', wish_id: first!.id })).rejects.toThrow(/does not parse/);
+    expect(await wishes()).toHaveLength(2);
+    await asAgent({ ...proposal, wish_id: first!.id });
+    expect((await wishes()).map((w) => w.id)).toEqual([second!.id]);
+    // The same again, for a corrected proposal, is no error.
+    await asAgent({ ...proposal, wish_id: first!.id });
+    expect(await list()).toHaveLength(1);
+  });
+
+  it('stays when the agent proposes something else', async () => {
+    await wish('Count my glasses of water');
+    await asAgent(proposal);
+    expect(await wishes()).toHaveLength(1);
+  });
+
+  it('can be removed', async () => {
+    await wish('Count my glasses of water');
+    const [w] = await wishes();
+    expect((await req(`/api/plugins/wishes/${w!.id}`, 'DELETE')).status).toBe(200);
+    expect(await wishes()).toEqual([]);
+  });
+
+  it('is refused when it is empty, too long or not text', async () => {
+    for (const bad of ['', '   ', 'x'.repeat(1001), 7, undefined]) expect((await wish(bad)).status, String(bad).slice(0, 10)).toBe(400);
+    expect(await wishes()).toEqual([]);
   });
 });

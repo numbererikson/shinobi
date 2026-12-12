@@ -31,7 +31,10 @@ This project is developed *through* Shinobi. If the Shinobi MCP tools
 - **Record** durable decisions with `log_decision` and failures with
   `log_dead_end` as you go.
 - **End** with `session_closeout` (summary, changed files, completed tasks).
-  It refreshes the project summary even without a server-side LLM key.
+  It refreshes the project summary even without a server-side LLM key. What
+  the session taught that the user has not confirmed goes in
+  `proposed_decisions` and `abandoned`: the user keeps or forgets it on the
+  dashboard's Learned page.
 
 ## Dev commands
 

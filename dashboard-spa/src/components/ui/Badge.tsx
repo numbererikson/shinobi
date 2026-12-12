@@ -19,12 +19,20 @@ const variantClass: Record<NonNullable<BadgeProps['variant']>, string> = {
   'priority-low': 'bg-border-2 text-text',
 };
 
+/**
+ * A className with its own background (`bg-…`) brings its own colours and the
+ * variant's are left out: two Tailwind colour classes on one element do not
+ * win by their order in the attribute but by their order in the stylesheet,
+ * so `bg-warning text-bg` next to the default colours showed grey or
+ * unreadable. A className without a background (`mb-2`) keeps the variant's.
+ */
 export function Badge({ children, variant = 'default', className }: BadgeProps) {
+  const ownColours = className !== undefined && /(?:^|\s)bg-/.test(className);
   return (
     <span
       className={clsx(
         'inline-block rounded text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5',
-        variantClass[variant],
+        ownColours ? null : variantClass[variant],
         className,
       )}
     >
