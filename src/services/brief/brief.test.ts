@@ -9,6 +9,9 @@ import { createApi } from '../plugins/api.js';
 import { createInProcessRegistry } from '../plugins/registry.js';
 import { setModuleEnabled } from '../modules.js';
 import { deletePluginState, getPluginState } from '../../models/plugin_state.js';
+import { createDraft } from '../../models/decision_drafts.js';
+import { suggestDeadEnd } from '../../models/dead_ends.js';
+import { createProject } from '../../models/projects.js';
 import type { SafePushResult } from '../push/web-push.js';
 import { BRIEF_RETRY_AFTER_MINUTES, briefCron, composeBrief, DEFAULT_BRIEF_CRON, latestBriefSlot, registerBriefSection, resetBriefSections, runBriefTick, sectionLines, type BriefRun } from './brief.js';
 
@@ -62,6 +65,15 @@ describe('composeBrief', () => {
     expect(brief.title).toBe('Morning brief');
     expect(brief.ok).toBe(false);
     setModuleEnabled('user/c', true);
+  });
+
+  it('counts what was learned and waits to be kept or forgotten, decisions and dead ends together', async () => {
+    const project = createProject({ title: 'Brief learning' });
+    expect((await composeBrief()).body).not.toContain('🧭');
+    createDraft({ project_id: project.id, summary: 'One worker per queue', rationale: 'jobs ran twice', source: 'closeout' });
+    expect((await composeBrief()).body.split('\n')).toContain('🧭 1 thing learned to keep or forget');
+    suggestDeadEnd({ project_id: project.id, attempted_approach: 'Row locks', failure_reason: 'SQLite has none', source: 'closeout' });
+    expect((await composeBrief()).body.split('\n')).toContain('🧭 2 things learned to keep or forget');
   });
 
   it('rejects bad section definitions', () => {

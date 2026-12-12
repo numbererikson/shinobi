@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { recordActivity } from '../../models/activity.js';
+import { listPluginWishes } from '../../models/plugin_wishes.js';
 import { proposePlugin, writtenCode } from '../../services/plugins/proposals.js';
 import { sendPushSafe } from '../../services/push/web-push.js';
-import { getString } from './args.js';
+import { getNumber, getString } from './args.js';
 import type { ShinobiTool } from './types.js';
 
 /** The plugin developer guide: the same file people read. src/ and dist/ sit at the same depth below it. */
@@ -11,6 +12,7 @@ const GUIDE = new URL('../../../docs/plugin-development.md', import.meta.url);
 const NOT_NEEDED = /\n## Publishing your own catalog\n[\s\S]*?(?=\n## )/;
 
 const STEPS = [
+  'What the user wished for on the Plugins page and nobody has made yet is in `wishes` (left out when there is none). When they speak of their wish and there are several, ask which one; pass its id as wish_id together with the code.',
   'Ask the user first what is not clear: what it should do, when, what they want to see, and where. Do not guess at something they would notice.',
   'Read the guide and write the plugin as ONE .mjs file. What it has to remember goes into registry.state. A setting the user may want to change is a form on its page. A password or an API key is never in the code: read it from process.env, and tell the user which variable to set on the server.',
   'Keep it small and readable: the user looks at the code before installing it. Do only what was asked for.',
@@ -32,6 +34,7 @@ export const pluginTools: ShinobiTool[] = [
         title: { type: 'string', description: 'What the user sees, e.g. "Price watch"' },
         description: { type: 'string', description: 'What it does, in a sentence or two the user understands' },
         code: { type: 'string', description: 'The whole .mjs file' },
+        wish_id: { type: 'integer', description: "The user's wish from the Plugins page that this plugin fulfils" },
         session_id: { type: 'string' },
       },
       additionalProperties: false,
@@ -40,8 +43,10 @@ export const pluginTools: ShinobiTool[] = [
       const name = getString(args, 'name');
       const code = getString(args, 'code');
       if (!code) {
+        const wishes = listPluginWishes();
         return {
           steps: STEPS,
+          ...(wishes.length > 0 ? { wishes } : {}),
           ...(name ? { current_code: writtenCode(name) } : {}),
           guide: readFileSync(GUIDE, 'utf8').replace(/\r\n/g, '\n').replace(NOT_NEEDED, ''),
         };
@@ -49,7 +54,7 @@ export const pluginTools: ShinobiTool[] = [
       const title = getString(args, 'title');
       const description = getString(args, 'description');
       if (!name || !title || !description) throw new Error('name, title and description are required next to code');
-      const { proposal, updated } = await proposePlugin({ name, title, description, code });
+      const { proposal, updated } = await proposePlugin({ name, title, description, code, wishId: getNumber(args, 'wish_id') });
       recordActivity({
         session_id: getString(args, 'session_id') ?? null,
         action_type: 'plugin_proposed',

@@ -7,6 +7,7 @@ import { closeDb } from '../src/lib/db.js';
 import { createProject, deleteProject } from '../src/models/projects.js';
 import { claimSubtask, createSubtask } from '../src/models/subtasks.js';
 import { logDecision } from '../src/models/decisions.js';
+import { createDraft } from '../src/models/decision_drafts.js';
 import { logDeadEnd, markDeadEndStale, suggestDeadEnd } from '../src/models/dead_ends.js';
 import { addNote } from '../src/models/notes.js';
 import { savePlan } from '../src/models/plans.js';
@@ -130,6 +131,7 @@ const routes = [
   `/api/projects/${project.id}/snapshot`,
   '/api/plugin-pages',
   '/apps/some-plugin-page',
+  '/learned',
 ];
 
 let pass = 0;
@@ -166,6 +168,26 @@ const reviewCalls: Array<[string, string, Record<string, unknown>, number]> = [
 ];
 for (const [label, path, body, expected] of reviewCalls) {
   const res = await fetch(`http://127.0.0.1:38765${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const ok = res.status === expected;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  POST ${path} → ${res.status} (${label})`);
+  if (ok) pass++;
+}
+
+// What was learned: listed from every project with its title; a draft is kept (it becomes a decision) or forgotten, once.
+const draft = (summary: string) => createDraft({ project_id: project.id, summary, rationale: 'smoke', source: 'closeout' });
+const [toKeep, toForget] = [draft('Smoke draft to keep'), draft('Smoke draft to forget')];
+const learned = (await (await fetch('http://127.0.0.1:38765/api/learned')).json()) as { count: number; decisions: Array<{ id: number; project_title: string }> };
+const listed = learned.count >= 2 && learned.decisions.some((d) => d.id === toKeep.id && d.project_title === project.title);
+console.log(`${listed ? 'PASS' : 'FAIL'}  GET /api/learned lists a draft with its project (count ${learned.count})`);
+if (listed) pass++;
+const draftCalls: Array<[string, string, number]> = [
+  ['keep a draft', `/api/decision-drafts/${toKeep.id}/approve`, 200],
+  ['a kept draft cannot be kept again', `/api/decision-drafts/${toKeep.id}/approve`, 400],
+  ['forget a draft', `/api/decision-drafts/${toForget.id}/reject`, 200],
+  ['an unknown draft', '/api/decision-drafts/999999/reject', 404],
+];
+for (const [label, path, expected] of draftCalls) {
+  const res = await fetch(`http://127.0.0.1:38765${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   const ok = res.status === expected;
   console.log(`${ok ? 'PASS' : 'FAIL'}  POST ${path} → ${res.status} (${label})`);
   if (ok) pass++;
@@ -259,7 +281,7 @@ const formOk = loginPage.includes('<form method="post" action="/auth/signin"') &
 console.log(`${formOk ? 'PASS' : 'FAIL'}  401 HTML page offers a sign-in form`);
 if (formOk) authPass++;
 
-const totalExpected = routes.length + 2 + 6 + detailExpectations.length + authExpectations.length + 6;
+const totalExpected = routes.length + 2 + reviewCalls.length + 1 + draftCalls.length + detailExpectations.length + authExpectations.length + 6;
 const totalActual = pass + detailChecks + authPass;
 console.log(`\n${totalActual}/${totalExpected} checks passed`);
 

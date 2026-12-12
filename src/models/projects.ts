@@ -114,6 +114,16 @@ export function getProject(id: number): Project | null {
   return row ?? null;
 }
 
+/** The titles of these projects, archived ones included, in one query. */
+export function projectTitles(ids: number[]): Map<number, string> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const rows = getDb()
+    .prepare<number[], { id: number; title: string }>(`SELECT id, title FROM projects WHERE id IN (${unique.map(() => '?').join(', ')})`)
+    .all(...unique);
+  return new Map(rows.map((r) => [r.id, r.title]));
+}
+
 export interface CreateProjectInput {
   title: string;
   description?: string | null;

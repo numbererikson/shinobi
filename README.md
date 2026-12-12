@@ -32,9 +32,14 @@ database from several devices, run `shinobi serve` on a server of your own
   `check_dead_ends` matches a planned approach against them by meaning, by
   words and by the files involved. With the
   [GitHub webhook](docs/github-integration.md), a pull request closed
-  without merging or a revert becomes a suggested dead end for you to confirm
-  or dismiss, and a dead end whose recorded dependency (a package version, a
+  without merging or a revert becomes a suggested dead end for you to keep
+  or forget, and a dead end whose recorded dependency (a package version, a
   file) changed is flagged as possibly outdated.
+- **Learns by itself.** At the end of a session the agent proposes what it
+  learned and you have not confirmed: decisions a later session should know
+  about, and approaches it gave up. Your phone gets one notification, and on
+  the dashboard's **Learned** page you keep or forget each. Only what you
+  keep becomes part of the memory.
 - **Approvals.** `request_approval` sends a push notification to your phone
   and waits for the answer, up to a timeout (5 minutes by default).
 - **Notifications you can trace.** Everything the server pushes is kept in

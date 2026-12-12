@@ -14,6 +14,7 @@ import { isBuiltin } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getDb } from '../../lib/db.js';
+import { removePluginWish } from '../../models/plugin_wishes.js';
 import { agentPluginCode, fileNameTaken, installAgentPlugin, type PluginFile } from './files.js';
 
 export const MAX_PROPOSAL_BYTES = 200 * 1024;
@@ -133,8 +134,12 @@ function byId(id: number): ProposalRow | undefined {
   return getDb().prepare<[number], ProposalRow>('SELECT * FROM plugin_proposals WHERE id = ?').get(id);
 }
 
-/** Keep a plugin for the owner to look at. `updated`: it took the place of one that was still waiting. */
-export async function proposePlugin(input: { name: string; title: string; description: string; code: string }): Promise<{ proposal: PluginProposal; updated: boolean }> {
+/**
+ * Keep a plugin for the owner to look at. `updated`: it took the place of one
+ * that was still waiting. `wishId`: the owner's wish it fulfils, which then
+ * waits no longer.
+ */
+export async function proposePlugin(input: { name: string; title: string; description: string; code: string; wishId?: number }): Promise<{ proposal: PluginProposal; updated: boolean }> {
   const file = proposalFileName(input.name);
   const title = input.title.trim();
   const description = input.description.trim();
@@ -152,6 +157,7 @@ export async function proposePlugin(input: { name: string; title: string; descri
     const { lastInsertRowid } = db
       .prepare('INSERT INTO plugin_proposals (file, title, description, code, sha256) VALUES (?, ?, ?, ?, ?)')
       .run(file, title, description, code, sha256);
+    if (input.wishId !== undefined) removePluginWish(input.wishId);
     return { proposal: decorate(byId(Number(lastInsertRowid))!), updated };
   })();
 }

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Loading } from '../../components/ui/Loading';
-import { approveDraft, errorMessage, getDecisionDrafts, rejectDraft } from '../../lib/api';
+import { approveDraft, errorMessage, getDecisionDrafts, LEARNED_CHANGED, rejectDraft } from '../../lib/api';
 import { timeSince } from '../../lib/format';
 import { toastError } from '../../lib/toast';
 import type { DecisionDraft, DraftCounts } from '../../lib/types';
@@ -38,6 +38,7 @@ export function Drafts() {
       if (kind === 'approve') await approveDraft(id);
       else await rejectDraft(id);
       await Promise.all([reload(), refresh()]);
+      window.dispatchEvent(new Event(LEARNED_CHANGED));
     } catch (e) {
       toastError(kind === 'approve' ? 'Could not approve the draft' : 'Could not reject the draft', e);
     } finally {
@@ -65,7 +66,9 @@ export function Drafts() {
 
       {drafts.length === 0 ? (
         <div className="bg-panel border border-dashed border-border rounded p-6 text-center text-text-muted">
-          No drafts yet. They appear when an agent calls <code>extract_decisions</code>: an LLM reads a transcript and proposes decisions for you to approve.
+          No drafts yet. They appear when an agent proposes decisions at the end of a session (<code>session_closeout</code>), or when{' '}
+          <code>extract_decisions</code> reads a transcript. The <Link to="/learned" className="text-accent underline">Learned</Link> page lists them from
+          every project.
         </div>
       ) : (
         <div className="overflow-x-auto">

@@ -18,6 +18,7 @@ import { SessionDetail } from './pages/SessionDetail';
 import { Settings } from './pages/Settings';
 import { Voice } from './pages/Voice';
 import { Approvals } from './pages/Approvals';
+import { Learned } from './pages/Learned';
 import { Conventions } from './pages/Conventions';
 import { Push } from './pages/Push';
 import { Inbox } from './pages/Inbox';
@@ -38,6 +39,7 @@ const router = createBrowserRouter(
       <Route path="/settings" element={<Settings />} />
       <Route path="/voice" element={<Voice />} />
       <Route path="/approvals" element={<Approvals />} />
+      <Route path="/learned" element={<Learned />} />
       <Route path="/conventions" element={<Conventions />} />
       <Route path="/push" element={<Push />} />
       <Route path="/inbox" element={<Inbox />} />

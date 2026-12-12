@@ -93,6 +93,12 @@ describe('the MCP handshake', () => {
       expect(text).toContain(tool);
       expect(getTool(tool), tool).toBeDefined();
     }
+    // What the session taught goes to the user through these closeout fields.
+    const closeout = getTool('session_closeout')!.inputSchema as { properties: Record<string, unknown> };
+    for (const field of ['proposed_decisions', 'abandoned']) {
+      expect(text).toContain(field);
+      expect(closeout.properties[field], field).toBeDefined();
+    }
     expect(text.length).toBeLessThan(1500); // it is in front of the agent all the time
     expect(await instructionsOf({ excludeModules: [DEVELOPMENT] })).toBeUndefined();
     setModuleEnabled(DEVELOPMENT, false);

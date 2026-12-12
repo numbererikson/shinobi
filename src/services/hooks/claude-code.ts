@@ -4,8 +4,9 @@
 // JSON input to POST /api/hooks/claude-code (see docs/claude-code-hooks.md).
 // We answer with Claude Code's hook JSON, adding context only when there is
 // something to say:
-//   - SessionStart: the user's global working rules (get_conventions), and a
-//     device that is sent notifications but shows none of them;
+//   - SessionStart: the user's global working rules (get_conventions), a
+//     device that is sent notifications but shows none of them, and the plugins
+//     the user wished for on the Plugins page;
 //   - UserPromptSubmit: dead ends matching the task the user just described;
 //   - PostToolUse (Edit/Write/MultiEdit/NotebookEdit): dead ends recorded for
 //     the file just changed, once per file per session.
@@ -16,6 +17,7 @@ import { recordActivity } from '../../models/activity.js';
 import { checkDeadEnds, type DeadEnd } from '../../models/dead_ends.js';
 import { deadEndsToWarnOf } from '../dead-ends/find.js';
 import { getGlobalConventions } from '../../models/global_context.js';
+import { listPluginWishes } from '../../models/plugin_wishes.js';
 import { normalizeFilePath } from '../../lib/paths.js';
 import { describeSilentDevice, silentDevices } from '../push/silent.js';
 
@@ -113,6 +115,16 @@ export async function handleClaudeCodeHook(input: ClaudeCodeHookInput): Promise<
     if (silent.length > 0) {
       parts.push(
         ['Shinobi: notifications are not reaching a device. Tell the user in your next reply:', ...silent.map((s) => `- ${describeSilentDevice(s)}`)].join('\n'),
+      );
+    }
+    // Once per wish and half day: the owner opens many sessions, for other work.
+    const wishes = listPluginWishes().filter((w) => firstTime(`plugin-wish:${w.id}`));
+    if (wishes.length > 0) {
+      parts.push(
+        [
+          'Shinobi: on its Plugins page the user wished for a new plugin. Do what they ask for in this session first; then offer, in one sentence, to make it (propose_plugin, with the wish_id):',
+          ...wishes.map((w) => `- wish #${w.id}: ${w.wish.replace(/\s+/g, ' ')}`),
+        ].join('\n'),
       );
     }
     if (parts.length === 0) return null;

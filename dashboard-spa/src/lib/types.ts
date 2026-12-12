@@ -66,7 +66,7 @@ export interface DeadEnd {
   never_retry: boolean;
   claude_session_id: string | null;
   created_at: string;
-  /** suggested = noticed by Shinobi, waiting for confirm or dismiss */
+  /** suggested = noticed by Shinobi or proposed by an agent, waiting to be kept (confirmed) or forgotten */
   status: 'confirmed' | 'suggested';
   source: 'manual' | 'github_pr' | 'git_revert' | 'closeout' | 'git_history';
   evidence: string | null;
@@ -160,6 +160,13 @@ export interface DecisionDraft {
   extractor_model: string | null;
   created_at: string;
   processed_at: string | null;
+}
+
+/** What Shinobi learned and waits to be kept or forgotten, from every project. */
+export interface Learned {
+  decisions: Array<DecisionDraft & { project_title: string }>;
+  dead_ends: Array<DeadEnd & { project_title: string }>;
+  count: number;
 }
 
 export interface DraftCounts {

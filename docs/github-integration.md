@@ -39,11 +39,13 @@ Everything else is answered with `200` and ignored
 A failure GitHub shows does not become a dead end on its own. It becomes a
 **suggestion** (`status: suggested`) with its evidence, and someone decides:
 
-- **Confirm** (optionally with the reason it failed): dashboard → project →
-  Dead Ends, or `review_dead_end(action: "confirm", id, failure_reason)`. It
-  is a dead end from then on, also for the Claude Code hooks.
-- **Dismiss**: it was not a failure (superseded, done another way); it is
-  deleted. Only suggestions can be dismissed; a confirmed dead end that
+- **Keep** (optionally with the reason it failed): on the dashboard's
+  Learned page, which lists what waits from every project, or the project's
+  Dead Ends tab; an agent calls `review_dead_end(action: "confirm", id,
+  failure_reason)`. It is a dead end from then on, also for the Claude Code
+  hooks.
+- **Forget**: it was not a failure (superseded, done another way); it is
+  deleted (`review_dead_end(action: "dismiss", id)`). Only suggestions can be dismissed; a confirmed dead end that
   stopped applying is marked obsolete with `update_dead_end`.
 
 Until then a suggestion already shows in `check_dead_ends` (and the dead-end
@@ -52,7 +54,8 @@ warnings in `next_task` / `agent_bootstrap`) at half weight, marked
 waiting, so the agent can ask about them, and the morning brief counts them.
 Unconfirmed suggestions expire after 30 days. Redelivered webhooks never
 suggest the same PR or commit twice. Agents add their own: approaches listed
-in `session_closeout(abandoned: [...])` become suggestions too.
+in `session_closeout(abandoned: [...])` become suggestions too, and the
+closeout sends one notification for what it left on the Learned page.
 
 ## Dead ends that may no longer apply
 

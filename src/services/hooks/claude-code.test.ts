@@ -8,6 +8,7 @@ import { closeDb, getDb } from '../../lib/db.js';
 import { createProject } from '../../models/projects.js';
 import { deadEndWarnings, logDeadEnd, setDeadEndObsolete } from '../../models/dead_ends.js';
 import { setGlobalConventions } from '../../models/global_context.js';
+import { addPluginWish, removePluginWish } from '../../models/plugin_wishes.js';
 import { buildApp } from '../../dashboard/server.js';
 import { handleClaudeCodeHook, resetHookMemory, userText } from './claude-code.js';
 
@@ -156,6 +157,17 @@ describe('SessionStart', () => {
     expect(out?.hookSpecificOutput.hookEventName).toBe('SessionStart');
     expect(out?.hookSpecificOutput.additionalContext).toContain('- Ask before git push.');
     setGlobalConventions(null);
+  });
+
+  it('mentions a wish for a plugin once, not at the start of every session', async () => {
+    const w = addPluginWish('Count my glasses\nof water');
+    const told = (await handleClaudeCodeHook({ hook_event_name: 'SessionStart', session_id: 'wish-1' }))?.hookSpecificOutput.additionalContext ?? '';
+    expect(told).toContain(`- wish #${w.id}: Count my glasses of water`);
+    expect(told).toContain('propose_plugin');
+    expect(await handleClaudeCodeHook({ hook_event_name: 'SessionStart', session_id: 'wish-2' })).toBeNull();
+    removePluginWish(w.id);
+    resetHookMemory();
+    expect(await handleClaudeCodeHook({ hook_event_name: 'SessionStart', session_id: 'wish-3' })).toBeNull();
   });
 
   it('says once when a device is sent notifications and shows none of them', async () => {

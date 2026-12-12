@@ -576,6 +576,10 @@ dashboard token.
   get a notification. Where the platform supports notification buttons the
   answer can be tapped there; otherwise tapping the notification opens the
   dashboard. The tool waits up to `timeout_seconds` (default 300).
+- **Learned.** When an agent ends a session with something you have not
+  confirmed (decisions it proposes, approaches it gave up), one notification
+  opens the **Learned** page, where you keep or forget each. It lists what
+  waits from every project, and the sidebar shows how many.
 - **Morning brief.** At 07:45 the server pushes a short summary: what needs
   attention, sections added by plugins, backup status. `SHINOBI_BRIEF_CRON`
   moves it (`off` disables), `SHINOBI_BRIEF_TITLE` renames it. When no
