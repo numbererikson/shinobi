@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.1] — 2026-12-22
+
+### Changed
+
+- **The morning brief no longer counts dead ends that may no longer apply.**
+  `agent_bootstrap` already hands them to the next session on the project,
+  which checks each against the code, so there is nothing for you to do
+  about them.
+
 ## [0.24.0] — 2026-12-22
 
 ### Changed

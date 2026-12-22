@@ -10,7 +10,7 @@ import { createInProcessRegistry } from '../plugins/registry.js';
 import { setModuleEnabled } from '../modules.js';
 import { deletePluginState, getPluginState } from '../../models/plugin_state.js';
 import { createDraft } from '../../models/decision_drafts.js';
-import { suggestDeadEnd } from '../../models/dead_ends.js';
+import { logDeadEnd, markDeadEndStale, suggestDeadEnd } from '../../models/dead_ends.js';
 import { createProject } from '../../models/projects.js';
 import type { SafePushResult } from '../push/web-push.js';
 import { BRIEF_RETRY_AFTER_MINUTES, briefCron, composeBrief, DEFAULT_BRIEF_CRON, latestBriefSlot, registerBriefSection, resetBriefSections, runBriefTick, sectionLines, type BriefRun } from './brief.js';
@@ -71,9 +71,13 @@ describe('composeBrief', () => {
     const project = createProject({ title: 'Brief learning' });
     createDraft({ project_id: project.id, summary: 'One worker per queue', rationale: 'jobs ran twice', source: 'closeout' });
     suggestDeadEnd({ project_id: project.id, attempted_approach: 'Row locks', failure_reason: 'SQLite has none', source: 'closeout' });
+    const old = logDeadEnd({ project_id: project.id, attempted_approach: 'The old driver', failure_reason: 'crashes' });
+    markDeadEndStale(old.id, 'Changed since this was recorded: driver ^2.0.0 → ^3.0.0 (abc).', []);
     const body = (await composeBrief()).body;
     expect(body).not.toContain('🧭');
     expect(body).not.toMatch(/keep or forget/);
+    expect(body).not.toContain('♻️');
+    expect(body).not.toMatch(/may no longer apply/);
   });
 
   it('rejects bad section definitions', () => {
