@@ -6,8 +6,8 @@ import { Button } from '../components/ui/Button';
 import { Loading } from '../components/ui/Loading';
 import { Step } from '../components/ui/Step';
 import { SuggestedDeadEnd } from '../components/SuggestedDeadEnd';
-import { approveDraft, errorMessage, getLearned, LEARNED_CHANGED, rejectDraft } from '../lib/api';
-import { formatDateTime, timeSince } from '../lib/format';
+import { approveDraft, errorMessage, getLearned, rejectDraft } from '../lib/api';
+import { formatDate, formatDateTime, timeSince } from '../lib/format';
 import { showToast, toastError } from '../lib/toast';
 import type { Learned as LearnedData } from '../lib/types';
 
@@ -47,6 +47,7 @@ function ProposedDecision({ draft, onDone }: { draft: Draft; onDone: (kept: bool
         </Link>
         <span>{DRAFT_SOURCE[draft.source] ?? draft.source}</span>
         <span title={formatDateTime(draft.created_at)}>· {timeSince(draft.created_at)}</span>
+        <span title={formatDateTime(draft.expires_at)}>· gone after {formatDate(draft.expires_at)} unless reviewed</span>
       </div>
       <div className="mt-2 text-text font-medium break-words">{draft.summary}</div>
       <div className="mt-1 text-sm text-text-muted break-words whitespace-pre-wrap">{draft.rationale}</div>
@@ -66,8 +67,9 @@ function ProposedDecision({ draft, onDone }: { draft: Draft; onDone: (kept: bool
 }
 
 /**
- * What the agent learned in its sessions, from every project, waiting to be
- * kept or forgotten. A closeout's notification opens this page.
+ * What the agents learned in their sessions, from every project, waiting for
+ * the next session on its project to check it. The owner can keep or forget
+ * an item here too; nothing here asks for it.
  */
 export function Learned() {
   const [data, setData] = useState<LearnedData | null>(null);
@@ -94,7 +96,6 @@ export function Learned() {
 
   async function done(kept: boolean) {
     showToast('ok', kept ? 'Kept. Shinobi remembers it from now on.' : 'Forgotten.');
-    window.dispatchEvent(new Event(LEARNED_CHANGED));
     await load();
   }
 
@@ -103,7 +104,10 @@ export function Learned() {
       <h1 className="text-2xl text-text flex items-center gap-2">
         <GraduationCap className="w-6 h-6 text-accent" /> Learned
       </h1>
-      <p className="text-sm text-text-muted mt-1">What your agent learned while working with you. Keep what Shinobi should remember, forget the rest.</p>
+      <p className="text-sm text-text-muted mt-1">
+        What your agent learned while working with you, before anyone checked it. The next session on each project checks it against the code.
+        You do not have to do anything here.
+      </p>
     </header>
   );
 
@@ -144,12 +148,12 @@ export function Learned() {
 
       {items.length === 0 ? (
         <div className="bg-panel border border-dashed border-border rounded p-6 text-center text-text-muted">
-          Nothing waits. When your agent finishes a session, what it learned appears here and your phone gets a notification.
+          Nothing waits. What a session learns appears here until the next session on its project checks it.
         </div>
       ) : (
-        <section aria-label="Waiting to be kept or forgotten">
+        <section aria-label="Waiting for the next session">
           <h2 className="text-sm mb-3 uppercase tracking-wider text-text-muted">
-            Waiting ({data.count})
+            Waiting for the next session ({data.count})
             {data.count > items.length && <span className="normal-case tracking-normal"> · the newest {items.length} are shown</span>}
           </h2>
           <div className="space-y-3">
@@ -161,6 +165,7 @@ export function Learned() {
                   key={`x${item.dead.id}`}
                   dead={item.dead}
                   project={{ id: item.dead.project_id, title: item.dead.project_title }}
+                  expiresAt={item.dead.expires_at}
                   onDone={done}
                 />
               ),
@@ -177,14 +182,15 @@ export function Learned() {
             that did not work. With the GitHub webhook, Shinobi also notices a pull request closed without merging and a reverted commit.
           </Step>
           <Step n={2} title="When the session ends, they wait here">
-            Your phone gets one notification for them. Nothing is remembered yet.
+            Nothing is remembered yet, and nothing is sent to your phone.
           </Step>
-          <Step n={3} title="Press Keep or Forget">
-            Keep: Shinobi remembers it, and every later session sees it. A kept dead end warns your agent before it tries the same thing again.
-            Forget: it is gone.
+          <Step n={3} title="The next session checks them">
+            When an agent works on the same project again, Shinobi hands it what waits. The agent checks each against the code: it keeps what holds
+            and is worth knowing, and forgets duplicates, trivia and what the code contradicts. Why, it writes on the project's Timeline. It asks
+            you only about a choice the code cannot settle.
           </Step>
-          <Step n={4} title="No time? Leave it">
-            A dead end nobody kept goes away after 30 days. A decision waits until you answer.
+          <Step n={4} title="What nobody checks goes away">
+            After 30 days, so nothing you ignored ends up in the memory. If you want to decide yourself, Keep and Forget are on every item.
           </Step>
         </ol>
       </details>

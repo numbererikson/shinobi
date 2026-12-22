@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-22
+
+### Changed
+
+- **The next session reviews what Shinobi learned, not you.** What an agent
+  proposes at the end of a session (`proposed_decisions`, `abandoned`) and
+  what GitHub suggests waits for the next session on that project:
+  `agent_bootstrap` hands it over (`proposed_decisions`, new, next to
+  `suggested_dead_ends`), and the agent checks each against the code, keeps
+  what holds and forgets duplicates, trivia and what the code contradicts,
+  with the reason on the project's Timeline. It asks you only about a choice
+  the code cannot settle. No notification is sent after a session any more,
+  and the sidebar and the morning brief no longer count what waits. The
+  **Learned** page still lists it, with the day each item goes away, and
+  Keep and Forget for when you want to decide yourself.
+- **What nobody reviews goes away after 30 days**, proposed decisions too
+  (before: only suggested dead ends; a proposed decision waited for ever).
+
+### Added
+
+- **`review_proposed_decision`** (list, keep, forget, each with its reason)
+  for a session to review proposed decisions; `review_dead_end` takes the
+  reason for dismissing a suggestion too.
+
 ## [0.23.0] — 2026-12-12
 
 ### Added

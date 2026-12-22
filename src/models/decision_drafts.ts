@@ -1,9 +1,16 @@
 import { getDb } from '../lib/db.js';
 import { parseJsonOrNull, stringifyOrNull } from '../lib/json.js';
 import { normalizeFilesTouched } from '../lib/paths.js';
+import { SUGGESTION_TTL_DAYS } from './dead_ends.js';
 import { logDecision, type DecisionKind } from './decisions.js';
 
 export type DraftStatus = 'pending' | 'approved' | 'rejected';
+
+/** A pending draft nobody reviewed within this many days stops showing and is purged, as a dead-end suggestion is. */
+export const DRAFT_TTL_DAYS = SUGGESTION_TTL_DAYS;
+
+/** SQL: reviewed, or pending and still within its lifetime. */
+const LIVE = `(status <> 'pending' OR created_at >= datetime('now', '-${DRAFT_TTL_DAYS} days'))`;
 
 export interface DecisionDraftRow {
   id: number;
@@ -86,7 +93,7 @@ export interface ListDraftsOptions {
 }
 
 export function listDrafts(options: ListDraftsOptions = {}): DecisionDraft[] {
-  const where: string[] = [];
+  const where: string[] = [LIVE];
   const params: unknown[] = [];
   if (options.projectId !== undefined) {
     where.push('project_id = ?');
@@ -96,16 +103,20 @@ export function listDrafts(options: ListDraftsOptions = {}): DecisionDraft[] {
     where.push('status = ?');
     params.push(options.status);
   }
-  const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
   params.push(options.limit ?? 100);
   const rows = getDb()
     .prepare<unknown[], DecisionDraftRow>(
-      `SELECT * FROM decision_drafts ${whereSql}
-       ORDER BY status = 'pending' DESC, created_at DESC
+      `SELECT * FROM decision_drafts WHERE ${where.join(' AND ')}
+       ORDER BY status = 'pending' DESC, created_at DESC, id DESC
        LIMIT ?`,
     )
     .all(...params);
   return rows.map(hydrate);
+}
+
+/** Delete pending drafts nobody reviewed within DRAFT_TTL_DAYS. */
+export function purgeExpiredDrafts(): number {
+  return getDb().prepare(`DELETE FROM decision_drafts WHERE NOT ${LIVE}`).run().changes;
 }
 
 export interface ApproveDraftOverrides {
@@ -174,9 +185,9 @@ export function countDraftsByStatus(
   projectId?: number,
 ): Record<DraftStatus, number> {
   const params: unknown[] = [];
-  let where = '';
+  let where = `WHERE ${LIVE}`;
   if (projectId !== undefined) {
-    where = 'WHERE project_id = ?';
+    where += ' AND project_id = ?';
     params.push(projectId);
   }
   const rows = getDb()

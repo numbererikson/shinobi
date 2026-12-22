@@ -3,8 +3,10 @@
 // Shinobi never writes a confirmed dead end on its own: a signal (a PR closed
 // without merging, a revert, an approach abandoned in a session) becomes a
 // *suggestion* with its evidence. It shows in check_dead_ends at half weight
-// right away, and the user or the agent confirms it (optionally rewording it)
-// or dismisses it. Unconfirmed suggestions expire after 30 days.
+// right away. The next session on the project checks it against the code and
+// confirms it (optionally rewording it) or dismisses it, with the reason; the
+// owner can do the same on the dashboard. Unreviewed suggestions expire after
+// 30 days (services/learned.ts purges them).
 
 import { recordActivity } from '../../models/activity.js';
 import {
@@ -12,7 +14,6 @@ import {
   confirmDeadEnd,
   dismissDeadEnd,
   getDeadEnd,
-  purgeExpiredSuggestions,
   setDeadEndObsolete,
   suggestDeadEnd,
   withdrawSuggestion,
@@ -21,6 +22,7 @@ import {
   type SuggestDeadEndInput,
 } from '../../models/dead_ends.js';
 import { embedText, updateRowEmbedding } from '../embedding/store.js';
+import { reviewDetails } from '../learned.js';
 
 /** Record a suggestion and embed it. A repeated `source_ref` returns the existing row. */
 export async function recordSuggestion(input: SuggestDeadEndInput): Promise<{ dead: DeadEnd; created: boolean }> {
@@ -60,7 +62,7 @@ export type ReviewAction = 'confirm' | 'dismiss' | 'still_applies' | 'obsolete';
 /**
  * Review a dead end:
  * - confirm a suggestion (optionally with a better approach / reason / dependencies);
- * - dismiss a suggestion (deleted);
+ * - dismiss a suggestion (deleted; `reason` goes to the timeline);
  * - still_applies: a flagged dead end holds after the change (flag cleared,
  *   recorded versions moved forward);
  * - obsolete: it no longer applies (needs `reason`; history kept).
@@ -100,7 +102,7 @@ export async function reviewDeadEnd(
       project_id: dismissed.project_id,
       session_id: sessionId,
       action_type: 'dead_end_dismissed',
-      action_details: dismissed.attempted_approach.slice(0, 200),
+      action_details: reviewDetails(dismissed.attempted_approach, patch.reason),
       entity_type: 'dead_end',
       entity_id: id,
     });
@@ -119,20 +121,4 @@ export async function reviewDeadEnd(
     entity_id: id,
   });
   return { action, dead: getDeadEnd(id)! };
-}
-
-const DAY_MS = 86_400_000;
-
-/** Purge expired suggestions now and once a day (long-running servers). */
-export function scheduleSuggestionPurge(): void {
-  const run = (): void => {
-    try {
-      const n = purgeExpiredSuggestions();
-      if (n > 0) process.stderr.write(`shinobi: purged ${n} dead-end suggestion(s) nobody confirmed in time\n`);
-    } catch (err) {
-      process.stderr.write(`shinobi: suggestion purge failed: ${err instanceof Error ? err.message : String(err)}\n`);
-    }
-  };
-  run();
-  setInterval(run, DAY_MS).unref();
 }

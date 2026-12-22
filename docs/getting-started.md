@@ -99,11 +99,11 @@ Tell your agent:
 > history.
 
 The agent looks through the commits for approaches that were tried and then
-taken back, works out why, and shows you a short list. You say which ones are
-true (in the chat, or on the project's **Dead ends** page), and from then on
-Shinobi warns before one of them is tried again. Behind it is the tool
-`learn_from_history`: the agent runs `git` on your machine, so it works with a
-remote Shinobi too. What you neither confirm nor dismiss expires after 30
+taken back, works out why, and checks each against the code as it is now. It
+keeps the ones that hold, and from then on Shinobi warns before one of them is
+tried again; it asks you only about one the code cannot settle. Behind it is
+the tool `learn_from_history`: the agent runs `git` on your machine, so it
+works with a remote Shinobi too. What no session reviews expires after 30
 days.
 
 For a piece of work, tell it something like:
@@ -121,11 +121,11 @@ reasons, and the approaches that already failed.
 
 | Moment | What happens |
 | --- | --- |
-| Session start | `agent_bootstrap`: decisions, dead ends, context, open tasks |
+| Session start | `agent_bootstrap`: decisions, dead ends, context, open tasks, and what earlier sessions proposed, for this session to check against the code |
 | Before a new approach | `check_dead_ends`: "we tried this, it failed because…" |
 | An architectural choice is made | `log_decision` with the rationale |
 | An approach failed | `log_dead_end` (optionally `never_retry`) |
-| Session end | `session_closeout`: summary, changed files, completed tasks; what the session taught waits on the **Learned** page for you to keep or forget |
+| Session end | `session_closeout`: summary, changed files, completed tasks; what the session taught waits for the next session (the **Learned** page shows it) |
 
 ## 7. The dashboard
 

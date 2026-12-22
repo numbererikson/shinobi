@@ -65,10 +65,10 @@ export function visibleTools(opts: McpServerOptions = {}): ReturnType<typeof all
 const INSTRUCTIONS =
   "Shinobi is the memory of the user's projects: tasks, decisions with their reasons, and dead ends (approaches that already failed). " +
   'The rules of the user and of the repository come before these.\n' +
-  '- Starting work on a codebase: find its project with list_projects (brief: true) and call agent_bootstrap. When it has none, offer to create it.\n' +
+  '- Starting work on a codebase: find its project with list_projects (brief: true) and call agent_bootstrap. When it has none, offer to create it. Review what it hands over from earlier sessions (its next_action says how).\n' +
   '- Before you implement an approach: check_dead_ends.\n' +
   '- As you work: claim_task and complete_task; log_decision for a choice somebody may question later; log_dead_end for an approach that failed.\n' +
-  '- When the work is done: session_closeout. Put in proposed_decisions and abandoned what the session taught that the user has not confirmed: the user keeps or forgets each on their phone.\n' +
+  '- When the work is done: session_closeout. Put in proposed_decisions and abandoned what the session taught that the user has not confirmed: the next session on the project checks each against the code.\n' +
   '- When the user wants Shinobi itself to do something new ("make me a plugin that ...", "make my wish"): propose_plugin.';
 
 export function buildMcpServer(info: ServerInfo = serverInfo(), opts: McpServerOptions = {}): Server {

@@ -37,25 +37,27 @@ Everything else is answered with `200` and ignored
 ## Suggested dead ends
 
 A failure GitHub shows does not become a dead end on its own. It becomes a
-**suggestion** (`status: suggested`) with its evidence, and someone decides:
+**suggestion** (`status: suggested`) with its evidence. `agent_bootstrap`
+hands the suggestions of a project to the next session there, which checks
+each against the code and the git history and decides, with the reason:
 
-- **Keep** (optionally with the reason it failed): on the dashboard's
-  Learned page, which lists what waits from every project, or the project's
-  Dead Ends tab; an agent calls `review_dead_end(action: "confirm", id,
-  failure_reason)`. It is a dead end from then on, also for the Claude Code
-  hooks.
+- **Keep**: it really failed. The agent calls `review_dead_end(action:
+  "confirm", id, failure_reason)`; on the dashboard it is Keep, on the
+  Learned page (what waits from every project) or the project's Dead Ends
+  tab. It is a dead end from then on, also for the Claude Code hooks.
 - **Forget**: it was not a failure (superseded, done another way); it is
-  deleted (`review_dead_end(action: "dismiss", id)`). Only suggestions can be dismissed; a confirmed dead end that
-  stopped applying is marked obsolete with `update_dead_end`.
+  deleted (`review_dead_end(action: "dismiss", id, reason)`, the reason
+  goes to the project's timeline). Only suggestions can be dismissed; a
+  confirmed dead end that stopped applying is marked obsolete with
+  `update_dead_end`.
 
 Until then a suggestion already shows in `check_dead_ends` (and the dead-end
 warnings in `next_task` / `agent_bootstrap`) at half weight, marked
-`suggested`; the hooks leave it out. `agent_bootstrap` lists the suggestions
-waiting, so the agent can ask about them, and the morning brief counts them.
-Unconfirmed suggestions expire after 30 days. Redelivered webhooks never
-suggest the same PR or commit twice. Agents add their own: approaches listed
-in `session_closeout(abandoned: [...])` become suggestions too, and the
-closeout sends one notification for what it left on the Learned page.
+`suggested`; the hooks leave it out. Suggestions nobody reviews expire
+after 30 days. Redelivered webhooks never suggest the same PR or commit
+twice. Agents add their own: approaches listed in
+`session_closeout(abandoned: [...])` become suggestions too, reviewed by the
+next session the same way.
 
 ## Dead ends that may no longer apply
 

@@ -33,8 +33,10 @@ This project is developed *through* Shinobi. If the Shinobi MCP tools
 - **End** with `session_closeout` (summary, changed files, completed tasks).
   It refreshes the project summary even without a server-side LLM key. What
   the session taught that the user has not confirmed goes in
-  `proposed_decisions` and `abandoned`: the user keeps or forgets it on the
-  dashboard's Learned page.
+  `proposed_decisions` and `abandoned`: the next session on the project
+  checks each against the code (`agent_bootstrap` hands it over;
+  `review_proposed_decision`, `review_dead_end`), and what nobody reviews
+  is gone after 30 days.
 
 ## Dev commands
 

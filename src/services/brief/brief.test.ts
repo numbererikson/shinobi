@@ -67,13 +67,13 @@ describe('composeBrief', () => {
     setModuleEnabled('user/c', true);
   });
 
-  it('counts what was learned and waits to be kept or forgotten, decisions and dead ends together', async () => {
+  it('leaves out what waits for the next session to review: the owner has nothing to do about it', async () => {
     const project = createProject({ title: 'Brief learning' });
-    expect((await composeBrief()).body).not.toContain('🧭');
     createDraft({ project_id: project.id, summary: 'One worker per queue', rationale: 'jobs ran twice', source: 'closeout' });
-    expect((await composeBrief()).body.split('\n')).toContain('🧭 1 thing learned to keep or forget');
     suggestDeadEnd({ project_id: project.id, attempted_approach: 'Row locks', failure_reason: 'SQLite has none', source: 'closeout' });
-    expect((await composeBrief()).body.split('\n')).toContain('🧭 2 things learned to keep or forget');
+    const body = (await composeBrief()).body;
+    expect(body).not.toContain('🧭');
+    expect(body).not.toMatch(/keep or forget/);
   });
 
   it('rejects bad section definitions', () => {

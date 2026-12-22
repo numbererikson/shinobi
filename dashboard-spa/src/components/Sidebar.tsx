@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import { Activity, Bell, CheckSquare, Code, FolderOpen, GraduationCap, Inbox as InboxIcon, ListChecks, LogOut, Mic, Package, Search, Settings as SettingsIcon } from 'lucide-react';
 import { WorkspaceBadge } from './WorkspaceBadge';
 import { PluginIcon } from './PluginIcon';
-import { getLearned, getSession, getTelemetrySummary, LEARNED_CHANGED, listNotifications, listPluginPages, type PluginPageSummary } from '../lib/api';
+import { getSession, getTelemetrySummary, listNotifications, listPluginPages, type PluginPageSummary } from '../lib/api';
 import { useModules } from '../lib/modules';
 import { useUnfiledCount } from '../lib/unfiled';
 import { SyncPanel } from './SyncPanel';
@@ -68,22 +68,6 @@ export function Sidebar({ projects }: SidebarProps) {
       window.removeEventListener('shinobi:inbox-read', load);
     };
   }, []);
-  // What waits to be kept or forgotten (the Learned page).
-  const [learned, setLearned] = useState(0);
-  useEffect(() => {
-    if (!developmentOn) return;
-    const load = () =>
-      getLearned()
-        .then((r) => setLearned(r.count))
-        .catch(() => setLearned(0));
-    void load();
-    const t = setInterval(() => void load(), 60_000);
-    window.addEventListener(LEARNED_CHANGED, load);
-    return () => {
-      clearInterval(t);
-      window.removeEventListener(LEARNED_CHANGED, load);
-    };
-  }, [developmentOn]);
   useEffect(() => {
     getSession()
       .then((s) => setAuthEnabled(s.auth_enabled === true))
@@ -181,7 +165,7 @@ export function Sidebar({ projects }: SidebarProps) {
             </li>
             <li>
               <NavLink to="/learned" active={path === '/learned'} icon={<GraduationCap className="w-3.5 h-3.5" />}>
-                Learned{learned > 0 && <span className="ml-1.5 text-[10px] bg-accent-2 text-white rounded-full px-1.5 py-0.5">{learned}</span>}
+                Learned
               </NavLink>
             </li>
             <li>

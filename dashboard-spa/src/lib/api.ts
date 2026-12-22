@@ -247,9 +247,6 @@ export function getLearned(): Promise<Learned> {
   return jsonFetch('/api/learned');
 }
 
-/** Sent after something on the Learned page was kept or forgotten: the sidebar count follows. */
-export const LEARNED_CHANGED = 'shinobi:learned-changed';
-
 export function getDecisionDrafts(projectId: number): Promise<{ drafts: DecisionDraft[]; counts: DraftCounts }> {
   return jsonFetch(`/api/projects/${projectId}/decision-drafts`);
 }

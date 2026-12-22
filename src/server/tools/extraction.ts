@@ -11,7 +11,7 @@ export const extractionTools: ShinobiTool[] = [
   {
     name: 'extract_decisions',
     description:
-      'Extract decision drafts from a conversation transcript via LLM (Groq Llama 3.3 by default, free tier). Drafts land in the decision_drafts table with status=pending — the user reviews them in the dashboard and approves to create real decisions via log_decision. Use at session boundaries when you want auto-capture of decisions you may have forgotten to log explicitly. Requires SHINOBI_LLM_PROVIDER + GROQ_API_KEY (or OPENAI_API_KEY).',
+      'Extract decision drafts from a conversation transcript via LLM (Groq Llama 3.3 by default, free tier). Drafts land in the decision_drafts table with status=pending: the next session on the project checks each against the code (review_proposed_decision keeps it as a decision or forgets it), and the user can do the same on the dashboard; what nobody reviews is gone after 30 days. Use at session boundaries when you want auto-capture of decisions you may have forgotten to log explicitly. Requires SHINOBI_LLM_PROVIDER + GROQ_API_KEY (or OPENAI_API_KEY).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -26,7 +26,7 @@ export const extractionTools: ShinobiTool[] = [
           type: 'boolean',
           default: true,
           description:
-            'When true (default), drafts persist to decision_drafts table for human review. When false, drafts are returned to the caller but NOT persisted — useful when the caller wants to inspect before storing.',
+            'When true (default), drafts persist to decision_drafts table for review. When false, drafts are returned to the caller but NOT persisted — useful when the caller wants to inspect before storing.',
         },
         max_drafts: {
           type: 'integer',
