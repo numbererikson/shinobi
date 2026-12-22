@@ -78,7 +78,7 @@ import { startDigestScheduler } from '../services/digest/scheduler.js';
 import { startBackupScheduler } from '../services/backup/watch.js';
 import { startBriefScheduler } from '../services/brief/brief.js';
 import { countDraftsByStatus, listDrafts } from '../models/decision_drafts.js';
-import { forgetDecisionDraft, keepDecisionDraft, listLearned } from '../services/learned.js';
+import { forgetDecisionDraft, keepDecisionDraft, listLearned, scheduleLearnedPurge } from '../services/learned.js';
 import { syncPull, syncPush } from '../commands/sync.js';
 import { loadConfig } from '../lib/config.js';
 import { addNote } from '../models/notes.js';
@@ -107,7 +107,7 @@ import { ensureVapidConfigured, sendPushToAll } from '../services/push/web-push.
 import { registerMcpRoutes } from '../server/http.js';
 import { initToolRuntime } from '../server/mcp.js';
 import { scheduleEmbeddingMaintenance } from '../services/embedding/background.js';
-import { reviewDeadEnd, scheduleSuggestionPurge, type ReviewAction } from '../services/dead-ends/suggest.js';
+import { reviewDeadEnd, type ReviewAction } from '../services/dead-ends/suggest.js';
 import { clientKeyOf, createRateLimiter, mcpRateLimiter } from '../lib/rate-limit.js';
 import { securityHeaders } from './security-headers.js';
 import { cacheControl } from './cache-control.js';
@@ -1349,8 +1349,8 @@ export async function startDashboard(options: StartDashboardOptions = {}): Promi
 
   // Warm the embedding model and embed rows it has not seen (no-op without a provider).
   scheduleEmbeddingMaintenance({ warm: true });
-  // Suggested dead ends nobody confirmed in 30 days go away.
-  scheduleSuggestionPurge();
+  // Proposed decisions and suggested dead ends nobody reviewed in 30 days go away.
+  scheduleLearnedPurge();
   // Usage events (only recorded when the owner switched telemetry on) are kept for 90 days.
   if (isTelemetryEnabled()) purgeOldTelemetry();
 

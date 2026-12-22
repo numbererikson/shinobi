@@ -163,9 +163,10 @@ export interface DecisionDraft {
 }
 
 /** What Shinobi learned and waits to be kept or forgotten, from every project. */
+/** What waits for review; expires_at is when it goes away unless someone reviews it. */
 export interface Learned {
-  decisions: Array<DecisionDraft & { project_title: string }>;
-  dead_ends: Array<DeadEnd & { project_title: string }>;
+  decisions: Array<DecisionDraft & { project_title: string; expires_at: string }>;
+  dead_ends: Array<DeadEnd & { project_title: string; expires_at: string }>;
   count: number;
 }
 

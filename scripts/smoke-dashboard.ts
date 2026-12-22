@@ -173,12 +173,14 @@ for (const [label, path, body, expected] of reviewCalls) {
   if (ok) pass++;
 }
 
-// What was learned: listed from every project with its title; a draft is kept (it becomes a decision) or forgotten, once.
+// What was learned: listed from every project with its title and when it goes away; a draft is kept (it becomes a decision) or forgotten, once.
 const draft = (summary: string) => createDraft({ project_id: project.id, summary, rationale: 'smoke', source: 'closeout' });
 const [toKeep, toForget] = [draft('Smoke draft to keep'), draft('Smoke draft to forget')];
-const learned = (await (await fetch('http://127.0.0.1:38765/api/learned')).json()) as { count: number; decisions: Array<{ id: number; project_title: string }> };
-const listed = learned.count >= 2 && learned.decisions.some((d) => d.id === toKeep.id && d.project_title === project.title);
-console.log(`${listed ? 'PASS' : 'FAIL'}  GET /api/learned lists a draft with its project (count ${learned.count})`);
+const learned = (await (await fetch('http://127.0.0.1:38765/api/learned')).json()) as { count: number; decisions: Array<{ id: number; project_title: string; expires_at: string }> };
+const listed =
+  learned.count >= 2 &&
+  learned.decisions.some((d) => d.id === toKeep.id && d.project_title === project.title && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(d.expires_at));
+console.log(`${listed ? 'PASS' : 'FAIL'}  GET /api/learned lists a draft with its project and when it goes away (count ${learned.count})`);
 if (listed) pass++;
 const draftCalls: Array<[string, string, number]> = [
   ['keep a draft', `/api/decision-drafts/${toKeep.id}/approve`, 200],

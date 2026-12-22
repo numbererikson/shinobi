@@ -32,14 +32,17 @@ database from several devices, run `shinobi serve` on a server of your own
   `check_dead_ends` matches a planned approach against them by meaning, by
   words and by the files involved. With the
   [GitHub webhook](docs/github-integration.md), a pull request closed
-  without merging or a revert becomes a suggested dead end for you to keep
-  or forget, and a dead end whose recorded dependency (a package version, a
-  file) changed is flagged as possibly outdated.
+  without merging or a revert becomes a suggested dead end that the next
+  session checks, and a dead end whose recorded dependency (a package
+  version, a file) changed is flagged as possibly outdated.
 - **Learns by itself.** At the end of a session the agent proposes what it
   learned and you have not confirmed: decisions a later session should know
-  about, and approaches it gave up. Your phone gets one notification, and on
-  the dashboard's **Learned** page you keep or forget each. Only what you
-  keep becomes part of the memory.
+  about, and approaches it gave up. The next session on the project checks
+  each against the code, keeps what holds and forgets the rest, with the
+  reason on the project's timeline; it asks you only about a choice the code
+  cannot settle. What nobody checks is gone after 30 days, so nothing
+  unchecked becomes part of the memory. The dashboard's **Learned** page
+  shows what waits.
 - **Approvals.** `request_approval` sends a push notification to your phone
   and waits for the answer, up to a timeout (5 minutes by default).
 - **Notifications you can trace.** Everything the server pushes is kept in
@@ -266,13 +269,13 @@ for example `claude -p "$SHINOBI_TASK_PROMPT"`; the task is passed in
 `SHINOBI_TASK_ID`, `SHINOBI_TASK_TITLE` and `SHINOBI_TASK_PROMPT`. Without
 that variable they only print what they would run.
 
-## MCP tools (48)
+## MCP tools (49)
 
 | Group | Tools |
 |---|---|
 | Projects | list_projects, get_project, create_project, update_project, archive_project, unarchive_project, delete_project |
 | Tasks | list_tasks, get_task, create_task, bulk_create_tasks, update_subtask, delete_subtask, claim_task, complete_task, next_task |
-| Decisions | log_decision, decisions_for_file, update_decision_status |
+| Decisions | log_decision, decisions_for_file, update_decision_status, review_proposed_decision |
 | Dead ends | log_dead_end, check_dead_ends, update_dead_end, review_dead_end, learn_from_history |
 | Notes | add_note, list_notes, update_note, delete_note |
 | Plans | save_plan, get_plan |

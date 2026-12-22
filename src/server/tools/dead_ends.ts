@@ -153,8 +153,9 @@ export const deadEndTools: ShinobiTool[] = [
     description:
       "Review dead ends that need a decision: suggestions Shinobi made on its own (a PR closed without merging, a revert, an abandoned approach) and dead ends flagged " +
       "as possibly no longer applying (a recorded dependency changed, or a file was deleted). action list: both kinds waiting (optionally for one project). " +
-      "confirm: a suggestion really failed - pass failure_reason with why (and a clearer attempted_approach / dependencies if needed). dismiss: a suggestion was not a failure; deleted. " +
-      "still_applies: a flagged dead end holds after the change (flag cleared, recorded versions moved forward). obsolete: it no longer applies - pass reason. Ask the user when you do not know.",
+      "agent_bootstrap hands over the suggestions of its project: check each against the code and the git history. " +
+      "confirm: a suggestion really failed - pass failure_reason with why (and a clearer attempted_approach / dependencies if needed). dismiss: a suggestion was not a failure (superseded, done another way, a duplicate); deleted - pass reason. " +
+      "still_applies: a flagged dead end holds after the change (flag cleared, recorded versions moved forward). obsolete: it no longer applies - pass reason. Ask the user only when the code and the history cannot settle it.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -165,7 +166,7 @@ export const deadEndTools: ShinobiTool[] = [
         failure_reason: { type: 'string', description: 'confirm: why it failed' },
         never_retry: { type: 'boolean' },
         dependencies: { type: 'array', items: { type: 'string' }, description: 'confirm: name@version it depends on' },
-        reason: { type: 'string', description: 'obsolete: why it no longer applies' },
+        reason: { type: 'string', description: 'dismiss: why it was not a failure; obsolete: why it no longer applies' },
         session_id: { type: 'string' },
       },
       required: ['action'],

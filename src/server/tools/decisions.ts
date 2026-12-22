@@ -1,6 +1,8 @@
 import { recordActivity } from '../../models/activity.js';
+import { countDraftsByStatus, listDrafts, type ApproveDraftOverrides } from '../../models/decision_drafts.js';
 import {
   decisionsForFile,
+  getDecision,
   listDecisions,
   logDecision,
   updateDecisionStatus,
@@ -8,6 +10,7 @@ import {
   type DecisionStatus,
 } from '../../models/decisions.js';
 import { embedText, updateRowEmbedding } from '../../services/embedding/store.js';
+import { forgetDecisionDraft, keepDecisionDraft } from '../../services/learned.js';
 import {
   getNumber,
   getString,
@@ -107,6 +110,58 @@ export const decisionTools: ShinobiTool[] = [
         });
       }
       return updated;
+    },
+  },
+  {
+    name: 'review_proposed_decision',
+    description:
+      'Review decisions that were proposed and nobody confirmed: by an agent at session_closeout (proposed_decisions), or read from a transcript or a voice note. ' +
+      'agent_bootstrap hands over those of its project. Check each against the code, the git history and the project\'s decisions. ' +
+      'action list: those waiting (optionally for one project). keep: it holds and a later session should know it; it becomes a decision (pass a clearer summary, rationale or kind if needed). ' +
+      'forget: a duplicate of a decision or a rule, trivia, or what the code contradicts. Pass reason with keep and forget: it goes to the project timeline. ' +
+      'Ask the user only about a choice the code cannot settle.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'keep', 'forget'] },
+        id: { type: 'integer', description: 'The proposed decision (required except for list)' },
+        project_id: { type: 'integer', description: 'list: only this project' },
+        reason: { type: 'string', description: 'keep / forget: why, as checked' },
+        summary: { type: 'string', description: 'keep: a clearer one-liner' },
+        rationale: { type: 'string', description: 'keep: a clearer reasoning' },
+        kind: { type: 'string', enum: [...KIND_ENUM], description: 'keep: a better kind' },
+        session_id: { type: 'string' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+    handler: async (args) => {
+      const action = requireString(args, 'action');
+      if (action === 'list') {
+        const projectId = getNumber(args, 'project_id');
+        const proposed = listDrafts({ ...(projectId !== undefined ? { projectId } : {}), status: 'pending', limit: 200 });
+        return { proposed, count: countDraftsByStatus(projectId).pending };
+      }
+      if (action !== 'keep' && action !== 'forget') throw new Error('action must be list, keep or forget');
+      const id = requireNumber(args, 'id');
+      const reason = getString(args, 'reason')?.trim();
+      if (!reason) throw new Error(`reason is required: say why proposed decision #${id} is ${action === 'keep' ? 'kept' : 'forgotten'}`);
+      const review = { sessionId: getString(args, 'session_id') ?? null, reason };
+      if (action === 'forget') {
+        const draft = forgetDecisionDraft(id, review);
+        if (!draft) throw new Error(`proposed decision #${id} not found`);
+        return { action, draft };
+      }
+      const overrides: ApproveDraftOverrides = {};
+      const summary = getString(args, 'summary')?.trim();
+      const rationale = getString(args, 'rationale')?.trim();
+      const kind = getString(args, 'kind');
+      if (summary) overrides.summary = summary;
+      if (rationale) overrides.rationale = rationale;
+      if (kind) overrides.kind = kind as DecisionKind;
+      const result = await keepDecisionDraft(id, overrides, review);
+      if (!result) throw new Error(`proposed decision #${id} not found`);
+      return { action, draft: result.draft, decision: getDecision(result.decisionId) };
     },
   },
 ];

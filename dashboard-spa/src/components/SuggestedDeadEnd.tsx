@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { confirmDeadEnd, dismissDeadEnd } from '../lib/api';
-import { externalHttpUrl, formatDateTime, timeSince } from '../lib/format';
+import { externalHttpUrl, formatDate, formatDateTime, timeSince } from '../lib/format';
 import { toastError } from '../lib/toast';
 import type { DeadEnd } from '../lib/types';
 
@@ -16,18 +16,21 @@ export const DEAD_END_SOURCE: Record<DeadEnd['source'], string> = {
 };
 
 /**
- * A dead end waiting to be kept or forgotten, with its evidence. Keep confirms
- * it (with the reason typed here, if any); Forget deletes it. `project` shows
- * which project it belongs to, where several projects are listed together.
+ * A dead end waiting for review, with its evidence. Keep confirms it (with the
+ * reason typed here, if any); Forget deletes it. `project` shows which project
+ * it belongs to, where several projects are listed together; `expiresAt` when
+ * it goes away unless someone reviews it.
  */
 export function SuggestedDeadEnd({
   dead,
   onDone,
   project,
+  expiresAt,
 }: {
   dead: DeadEnd;
   onDone: (kept: boolean) => Promise<void>;
   project?: { id: number; title: string };
+  expiresAt?: string;
 }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -59,6 +62,7 @@ export function SuggestedDeadEnd({
         )}
         <span>{DEAD_END_SOURCE[dead.source]}</span>
         <span title={formatDateTime(dead.created_at)}>· {timeSince(dead.created_at)}</span>
+        {expiresAt && <span title={formatDateTime(expiresAt)}>· gone after {formatDate(expiresAt)} unless reviewed</span>}
         {evidenceLink && (
           <a href={evidenceLink.href} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
             Open evidence ↗

@@ -59,7 +59,7 @@ export const learningTools: ShinobiTool[] = [
     description:
       'Fill the dead ends of a project from the git history of its repository, so that it does not start empty. Once per project, for one that has no dead ends yet. ' +
       'Call it with project_id alone for the steps: you run git yourself, because this server may be on another machine. ' +
-      'Then call it with findings: each becomes a suggested dead end for the user to confirm or dismiss.',
+      'Then call it with findings: each becomes a suggested dead end, reviewed against the code like every other suggestion.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -124,7 +124,7 @@ export const learningTools: ShinobiTool[] = [
         suggested,
         already_known: alreadyKnown,
         next_action: suggested.length
-          ? 'Show the user this list and ask which of them are true, then review_dead_end: confirm (with a better reason when the user gives one) or dismiss. They already warn at half weight; unconfirmed ones expire after 30 days.'
+          ? 'They already warn at half weight. Check each against the current code: review_dead_end confirm (with a better reason when you have one) or dismiss, with the reason. Ask the user only about one the code and the history cannot settle; what nobody reviews expires after 30 days.'
           : 'Nothing new was recorded, and Shinobi will not ask for this project again.',
       };
     },

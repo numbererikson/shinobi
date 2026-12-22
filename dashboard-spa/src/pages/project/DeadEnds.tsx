@@ -4,7 +4,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { CappedNote } from '../../components/ui/CappedNote';
 import { DEAD_END_SOURCE, SuggestedDeadEnd } from '../../components/SuggestedDeadEnd';
-import { deadEndStillApplies, LEARNED_CHANGED, markDeadEndObsolete, snapshotTotal } from '../../lib/api';
+import { deadEndStillApplies, markDeadEndObsolete, snapshotTotal } from '../../lib/api';
 import { formatDateTime, timeSince } from '../../lib/format';
 import { showToast, toastError } from '../../lib/toast';
 import type { DeadEnd } from '../../lib/types';
@@ -98,19 +98,13 @@ export function DeadEnds() {
         <section>
           <h2 className="text-sm font-medium text-text mb-1">Suggested — waiting for review ({suggested.length})</h2>
           <p className="text-xs text-text-muted mb-3">
-            Shinobi noticed these failures, or an agent gave them up in a session. Until you keep or forget them they already warn in
-            check_dead_ends at half weight; the ones nobody kept go away after 30 days. The Learned page lists them from every project.
+            Shinobi noticed these failures, or an agent gave them up in a session. The next session on this project checks each against the
+            code and keeps or forgets it; you can do it here too. Until then they already warn in check_dead_ends at half weight, and the
+            ones nobody reviews go away after 30 days.
           </p>
           <div className="space-y-3">
             {suggested.map((d) => (
-              <SuggestedDeadEnd
-                key={d.id}
-                dead={d}
-                onDone={async () => {
-                  await refresh();
-                  window.dispatchEvent(new Event(LEARNED_CHANGED));
-                }}
-              />
+              <SuggestedDeadEnd key={d.id} dead={d} onDone={refresh} />
             ))}
           </div>
         </section>

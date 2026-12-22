@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// What session_closeout leaves to keep or forget is announced by a push: recorded here, never sent.
+// session_closeout sends no push: one would be recorded here, never sent.
 const pushed: Array<{ title: string; body: string; tag?: string; url?: string }> = [];
 vi.mock('../../services/push/web-push.js', async (original) => ({
   ...(await original<typeof import('../../services/push/web-push.js')>()),
@@ -15,6 +15,7 @@ vi.mock('../../services/push/web-push.js', async (original) => ({
 
 import { applyPendingMigrations } from '../../lib/migrations.js';
 import { listLearned } from '../../services/learned.js';
+import { listActivity } from '../../models/activity.js';
 import { closeDb } from '../../lib/db.js';
 import { getBoolean, getNumber, getNumberArray, getObject, getString, getStringArray, requireNumber, requireString } from './args.js';
 import { getTool, registerBuiltins } from './index.js';
@@ -200,7 +201,7 @@ describe('suggested dead ends', () => {
 
     const boot = await call<{ suggested_dead_ends: { id: number }[]; next_action: string }>('agent_bootstrap', { project_id: project.id });
     expect(boot.suggested_dead_ends.map((d) => d.id).sort()).toEqual([polling!.id, bridge!.id].sort());
-    expect(boot.next_action).toMatch(/2 suggested dead end\(s\) wait for review/);
+    expect(boot.next_action).toMatch(/2 thing\(s\) earlier sessions or GitHub proposed wait for your review/);
 
     const found = await call<{ matches: { id: number; status: string }[] }>('check_dead_ends', { approach: 'polling the queue', project_id: project.id });
     expect(found.matches.find((m) => m.id === polling!.id)?.status).toBe('suggested');
@@ -211,7 +212,8 @@ describe('suggested dead ends', () => {
       failure_reason: 'one query per second per worker overloaded SQLite',
     });
     expect(confirmed.dead).toMatchObject({ status: 'confirmed', failure_reason: 'one query per second per worker overloaded SQLite' });
-    expect((await call<{ action: string }>('review_dead_end', { action: 'dismiss', id: bridge!.id })).action).toBe('dismiss');
+    expect((await call<{ action: string }>('review_dead_end', { action: 'dismiss', id: bridge!.id, reason: 'replaced by the queue' })).action).toBe('dismiss');
+    expect(listActivity({ projectId: project.id }).find((a) => a.action_type === 'dead_end_dismissed')?.action_details).toBe('A websocket bridge · replaced by the queue');
     await expect(call('review_dead_end', { action: 'dismiss', id: polling!.id })).rejects.toThrow(/obsolete/);
     expect((await call<{ count: number }>('review_dead_end', { action: 'list', project_id: project.id })).count).toBe(0);
   });
@@ -240,7 +242,7 @@ describe('suggested dead ends', () => {
     expect(closed.suggested_dead_ends[0]?.files_involved ?? []).toEqual([]);
   });
 
-  it('closeout keeps proposed decisions as drafts and sends one notification for everything left to keep or forget', async () => {
+  it('closeout keeps proposed decisions as drafts for the next session and sends no notification', async () => {
     pushed.length = 0;
     const project = await call<{ id: number }>('create_project', { title: 'Learning' });
     const closed = await call<{
@@ -265,15 +267,8 @@ describe('suggested dead ends', () => {
     expect(closed.proposed_decisions[0]).toMatchObject({ status: 'pending', source: 'closeout', kind: 'architecture', files_touched: ['src/queue.ts'] });
     expect(closed.proposed_decisions[1]).toMatchObject({ kind: 'other', files_touched: ['src/retry.ts'] });
 
-    expect(pushed).toEqual([
-      {
-        title: '3 things to keep or forget',
-        body: 'Learning: One worker per queue · Retry three times · Locking rows with SELECT FOR UPDATE',
-        tag: `learned-${project.id}`,
-        url: '/learned',
-      },
-    ]);
-    expect(closed.next_action).toMatch(/3 thing\(s\) from this session wait on the Learned page of the dashboard \(a notification went to their phone\)/);
+    expect(pushed).toEqual([]);
+    expect(closed.next_action).toBeUndefined();
 
     const learned = listLearned();
     expect(learned.decisions.filter((d) => d.project_id === project.id).map((d) => d.summary).sort()).toEqual(['One worker per queue', 'Retry three times']);
@@ -284,16 +279,54 @@ describe('suggested dead ends', () => {
     ).rejects.toThrow(/invalid decision kind: whim/);
   });
 
-  it('closeout with nothing left to keep or forget sends no notification', async () => {
-    pushed.length = 0;
-    const project = await call<{ id: number }>('create_project', { title: 'Nothing to learn' });
-    const closed = await call<{ next_action?: string }>('session_closeout', {
+  it('the next session gets what earlier sessions proposed and keeps or forgets each with its reason', async () => {
+    const project = await call<{ id: number }>('create_project', { title: 'Review' });
+    await call('session_closeout', {
       project_id: project.id,
-      summary: 'a small fix',
-      decisions: [{ summary: 'Fix the typo in place', rationale: 'the user asked for it' }],
+      summary: 'queue work',
+      changed_files: ['src/queue.ts'],
+      proposed_decisions: [
+        { summary: 'One worker per queue', rationale: 'two workers took the same job', kind: 'architecture' },
+        { summary: 'Use tabs', rationale: 'taste' },
+      ],
+      abandoned: [{ approach: 'Row locks', reason: 'SQLite has none' }],
     });
-    expect(pushed).toEqual([]);
-    expect(closed.next_action).toBeUndefined();
+
+    const boot = await call<{ proposed_decisions: { id: number; summary: string }[]; suggested_dead_ends: unknown[]; next_action: string }>('agent_bootstrap', {
+      project_id: project.id,
+    });
+    expect(boot.proposed_decisions.map((d) => d.summary).sort()).toEqual(['One worker per queue', 'Use tabs']);
+    expect(boot.suggested_dead_ends).toHaveLength(1);
+    expect(boot.next_action).toMatch(/3 thing\(s\) earlier sessions or GitHub proposed wait for your review: review each during this session/);
+    expect(boot.next_action).toMatch(/review_proposed_decision keep/);
+    expect(boot.next_action).toMatch(/gone after 30 days/);
+    const worker = boot.proposed_decisions.find((d) => d.summary === 'One worker per queue')!;
+    const tabs = boot.proposed_decisions.find((d) => d.summary === 'Use tabs')!;
+
+    await expect(call('review_proposed_decision', { action: 'keep', id: worker.id })).rejects.toThrow(/reason is required/);
+    const kept = await call<{ decision: { summary: string; kind: string; project_id: number } }>('review_proposed_decision', {
+      action: 'keep',
+      id: worker.id,
+      reason: 'src/queue.ts starts one worker per queue',
+      session_id: 'next-session',
+    });
+    expect(kept.decision).toMatchObject({ summary: 'One worker per queue', kind: 'architecture', project_id: project.id });
+    const forgot = await call<{ draft: { status: string } }>('review_proposed_decision', { action: 'forget', id: tabs.id, reason: 'taste, not a choice of this project' });
+    expect(forgot.draft.status).toBe('rejected');
+    await expect(call('review_proposed_decision', { action: 'forget', id: tabs.id, reason: 'again' })).rejects.toThrow(/already rejected/);
+    await expect(call('review_proposed_decision', { action: 'keep', id: 999_999, reason: 'x' })).rejects.toThrow(/#999999 not found/);
+
+    const activity = listActivity({ projectId: project.id });
+    expect(activity.find((a) => a.action_type === 'decision_draft_kept')).toMatchObject({
+      session_id: 'next-session',
+      action_details: 'One worker per queue · src/queue.ts starts one worker per queue',
+    });
+    expect(activity.find((a) => a.action_type === 'decision_draft_forgotten')?.action_details).toBe('Use tabs · taste, not a choice of this project');
+
+    expect(await call('review_proposed_decision', { action: 'list', project_id: project.id })).toEqual({ proposed: [], count: 0 });
+    const again = await call<{ proposed_decisions: unknown[]; next_action: string }>('agent_bootstrap', { project_id: project.id });
+    expect(again.proposed_decisions).toEqual([]);
+    expect(again.next_action).toMatch(/1 thing\(s\) earlier sessions/);
   });
 
   it('update_project maps GitHub repositories; get_project shows them', async () => {

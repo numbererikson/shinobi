@@ -1,11 +1,11 @@
 import { listActivity, recordActivity } from '../../models/activity.js';
 import { getContext } from '../../models/context.js';
 import { getGlobalConventions } from '../../models/global_context.js';
-import { countDeadEnds, listStaleDeadEnds, listSuggestedDeadEnds, logDeadEnd } from '../../models/dead_ends.js';
+import { countDeadEnds, countSuggestedDeadEnds, listStaleDeadEnds, listSuggestedDeadEnds, logDeadEnd } from '../../models/dead_ends.js';
 import { parseDependency } from '../../services/dead-ends/dependencies.js';
 import { findDeadEnds } from '../../services/dead-ends/find.js';
 import { recordSuggestion } from '../../services/dead-ends/suggest.js';
-import { createDraft } from '../../models/decision_drafts.js';
+import { countDraftsByStatus, createDraft, DRAFT_TTL_DAYS, listDrafts } from '../../models/decision_drafts.js';
 import { decisionsForFile, listDecisions, logDecision, type DecisionKind } from '../../models/decisions.js';
 import { addNote } from '../../models/notes.js';
 import { getLatestPlan, listPlanVersions, savePlan } from '../../models/plans.js';
@@ -13,7 +13,6 @@ import { getProject } from '../../models/projects.js';
 import { bulkCreateSubtasks, claimSubtask, completeSubtask, getSubtask, nextTask, type CreateSubtaskInput } from '../../models/subtasks.js';
 import { embedText, updateRowEmbedding } from '../../services/embedding/store.js';
 import { persistSummary, summarizeProject } from '../../services/extraction/session-summarizer.js';
-import { notifyLearned } from '../../services/learned.js';
 import { getBoolean, getNumber, getNumberArray, getString, getStringArray, requireNumber, requireString } from './args.js';
 import type { ShinobiTool } from './types.js';
 
@@ -58,7 +57,8 @@ export const workflowTools: ShinobiTool[] = [
   {
     name: 'agent_bootstrap',
     description:
-      'Start an agent work session for a project. Returns the user\'s global working rules (global_conventions: follow them in every project), project context, latest plan, selected/next task, open decisions, relevant dead ends, recent activity, and file-specific decisions. Optionally claims the task.',
+      'Start an agent work session for a project. Returns the user\'s global working rules (global_conventions: follow them in every project), project context, latest plan, selected/next task, open decisions, relevant dead ends, recent activity, and file-specific decisions. ' +
+      'Also what earlier sessions and GitHub proposed and nobody reviewed yet (proposed_decisions, suggested_dead_ends): this session checks each against the code. Optionally claims the task.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -127,7 +127,10 @@ export const workflowTools: ShinobiTool[] = [
       }));
 
       const recentActivity = listActivity({ projectId, limit });
+      const proposedDecisions = listDrafts({ projectId, status: 'pending', limit });
       const suggestedDeadEnds = listSuggestedDeadEnds({ projectId, limit });
+      const toReview = countDraftsByStatus(projectId).pending + countSuggestedDeadEnds(projectId);
+      const reviewShown = proposedDecisions.length + suggestedDeadEnds.length;
       const staleDeadEnds = listStaleDeadEnds({ projectId, limit });
       const startsEmpty = countDeadEnds(projectId) === 0 && listActivity({ projectId, actionType: 'history_learned', limit: 1 }).length === 0;
       // Session-start reads shouldn't count as content the summary missed.
@@ -160,6 +163,7 @@ export const workflowTools: ShinobiTool[] = [
         plan_history: listPlanVersions(projectId).slice(0, limit),
         open_decisions: listDecisions({ projectId, status: 'open', limit }),
         relevant_dead_ends: (await findDeadEnds({ projectId, approach: query, files, limit })).matches,
+        proposed_decisions: proposedDecisions,
         suggested_dead_ends: suggestedDeadEnds,
         stale_dead_ends: staleDeadEnds,
         file_decisions: fileDecisions,
@@ -168,8 +172,13 @@ export const workflowTools: ShinobiTool[] = [
           task
             ? 'Work the selected task. Read recent_summary for last-session context, check relevant_dead_ends and file_decisions before editing, then complete or update the task at closeout.'
             : 'No available task was selected. Create a task or pass task_id/query for focused work.',
-          suggestedDeadEnds.length
-            ? `${suggestedDeadEnds.length} suggested dead end(s) wait for review: ask the user whether each one really failed and why, then review_dead_end (confirm with the reason, or dismiss).`
+          toReview
+            ? `${toReview} thing(s) earlier sessions or GitHub proposed wait for your review` +
+              (toReview > reviewShown ? ` (${reviewShown} here; action list of the review tools gives the rest)` : '') +
+              ': review each during this session, before session_closeout at the latest. Check it against the code, the git history and this project\'s decisions. ' +
+              'Keep what holds and a later session should know (review_proposed_decision keep; review_dead_end confirm with why it failed); ' +
+              'forget duplicates, trivia and what the code contradicts (review_proposed_decision forget; review_dead_end dismiss). Pass the reason with each. ' +
+              `Ask the user only about a choice the code cannot settle. What nobody reviews is gone after ${DRAFT_TTL_DAYS} days.`
             : '',
           staleDeadEnds.length
             ? `${staleDeadEnds.length} dead end(s) may no longer apply (see stale_reason): check whether each still holds, then review_dead_end (still_applies, or obsolete with the reason).`
@@ -188,8 +197,8 @@ export const workflowTools: ShinobiTool[] = [
     description:
       'Finish an agent work session in one call. Records summary, changed files, completed tasks, decisions, dead ends, optional plan snapshot, and follow-up tasks. ' +
       'decisions and dead_ends are recorded as they are: use them for what the user decided or confirmed. ' +
-      'What the session taught that the user has not confirmed goes to the user, who keeps or forgets each on the Learned page of the dashboard (their phone gets one notification): ' +
-      'in proposed_decisions the choices a later session should know about, in abandoned every approach you tried and gave up on (even without a clear reason).',
+      'What the session taught that the user has not confirmed goes in proposed_decisions (the choices a later session should know about) and abandoned (every approach you tried and gave up on, even without a clear reason): ' +
+      `the next session on this project checks each against the code and keeps or forgets it, and what nobody reviews is gone after ${DRAFT_TTL_DAYS} days.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -215,12 +224,12 @@ export const workflowTools: ShinobiTool[] = [
         },
         proposed_decisions: {
           type: 'array',
-          description: 'Choices made this session that a later session should know about and the user has not confirmed. The user keeps (it becomes a decision) or forgets each.',
+          description: 'Choices made this session that a later session should know about and the user has not confirmed. The next session on this project checks each against the code and keeps it (it becomes a decision) or forgets it: say what was chosen, where and why.',
           items: {
             type: 'object',
             properties: {
               summary: { type: 'string', description: 'The choice, in one sentence' },
-              rationale: { type: 'string', description: 'Why, so that the user can judge it on a phone' },
+              rationale: { type: 'string', description: 'Why, so that a later session can check it' },
               kind: { type: 'string', enum: [...DECISION_KINDS] },
               alternatives_considered: { type: 'string' },
               files_touched: { type: 'array', items: { type: 'string' }, description: 'Left out: the changed_files' },
@@ -248,7 +257,7 @@ export const workflowTools: ShinobiTool[] = [
         },
         abandoned: {
           type: 'array',
-          description: 'Approaches tried this session and given up on. The user keeps (it becomes a dead end) or forgets each; what the user confirmed goes in dead_ends.',
+          description: 'Approaches tried this session and given up on. The next session on this project checks each and keeps it (it becomes a dead end) or forgets it; what the user confirmed goes in dead_ends.',
           items: {
             type: 'object',
             properties: {
@@ -421,10 +430,6 @@ export const workflowTools: ShinobiTool[] = [
         proposed.push(draft);
       }
 
-      // What waits for the user: one notification, so the phone does not buzz per item.
-      const toReview = [...proposed.map((d) => d.summary), ...suggested.map((d) => d.attempted_approach)];
-      const pushed = await notifyLearned(project, toReview);
-
       const nextTaskInputs: CreateSubtaskInput[] = objectArray(args, 'next_tasks').map((row, index) => ({
         project_id: projectId,
         title: requiredString(row, 'title'),
@@ -511,14 +516,6 @@ export const workflowTools: ShinobiTool[] = [
         compressed_summary: compressed,
         summary_skip_reason: summarySkipReason,
         summary_fallback_persisted: summaryFallbackPersisted,
-        ...(toReview.length > 0
-          ? {
-              next_action:
-                `Tell the user in one sentence that ${toReview.length} thing(s) from this session wait on the Learned page of the dashboard` +
-                (pushed && pushed.succeeded > 0 ? ' (a notification went to their phone)' : '') +
-                ': Keep and Shinobi remembers it, Forget and it is gone.',
-            }
-          : {}),
       };
     },
   },
