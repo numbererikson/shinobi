@@ -528,11 +528,3 @@ export function listStaleDeadEnds(options: { projectId?: number; limit?: number 
     .all(...params)
     .map(hydrate);
 }
-
-export function countStaleDeadEnds(projectId?: number): number {
-  const filter = projectId !== undefined ? 'AND project_id = ?' : '';
-  const params = projectId !== undefined ? [projectId] : [];
-  return getDb()
-    .prepare<unknown[], { n: number }>(`SELECT COUNT(*) AS n FROM dead_ends WHERE stale_at IS NOT NULL AND obsolete_at IS NULL AND ${live()} ${filter}`)
-    .get(...params)!.n;
-}

@@ -85,7 +85,8 @@ and the Claude Code hooks say *may no longer apply*. Someone decides:
 - **Obsolete**: `review_dead_end(action: "obsolete", id, reason)` (or
   `update_dead_end`). It leaves the search; the history stays.
 
-`agent_bootstrap` lists flagged dead ends and the morning brief counts them.
+`agent_bootstrap` hands flagged dead ends to the next session on the project,
+which checks each against the code.
 Manifests of public repositories are read from raw.githubusercontent.com;
 set `SHINOBI_GITHUB_TOKEN` (read access to contents) for private ones. GitHub
 lists at most 20 commits per push event; files changed only in later commits

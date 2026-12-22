@@ -7,7 +7,6 @@
 // SHINOBI_TIMEZONE / the host zone); `off` disables it.
 
 import { stderr } from 'node:process';
-import { countStaleDeadEnds } from '../../models/dead_ends.js';
 import { readEnvFile } from '../../dashboard/settings-store.js';
 import { parseCron, type CronMatcher } from '../../lib/cron.js';
 import { systemStatus } from '../../server/tools/system.js';
@@ -133,9 +132,6 @@ export async function composeBrief(now = new Date()): Promise<Brief> {
 
   const { github, disk } = status.backups;
   if (github.configured || disk.configured) lines.push(`💾 Backup: GitHub ${mark(github)} · disk ${mark(disk)}`);
-
-  const stale = countStaleDeadEnds();
-  if (stale > 0) lines.push(`♻️ ${stale} dead end${stale === 1 ? '' : 's'} may no longer apply`);
 
   const stalled = (status.projects ?? []).filter((p) => p.stalled).slice(0, 3);
   if (stalled.length) lines.push(`💻 Stalled: ${stalled.map((p) => `${short(p.title, 40)} (${p.days_since_activity}d)`).join(', ')}`);
