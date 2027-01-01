@@ -104,9 +104,11 @@ credential, and they reach different things:
 - **Sign-in.** Tokens are sent in a header (`Authorization: Bearer` or
   `X-Shinobi-Token`), never in a URL. A browser signs in through a form and
   gets a signed session cookie (`HttpOnly`, `SameSite=Lax`, `Secure` over
-  HTTPS) that does not contain the token, expires after 30 days and stops
-  working when the dashboard token changes. Wrong tokens of any kind are
-  limited per client (10 a minute by default) on every path.
+  HTTPS) that does not contain the token. One cookie expires on the server
+  30 days after it was issued; a device in use gets a new one once a day,
+  and every cookie stops working when the dashboard token changes. Wrong
+  tokens of any kind are limited per client (10 a minute by default) on
+  every path.
 - **Paths without a token:** `/health`, the sign-in form, the web app
   manifest and icons, the OAuth endpoints (when OAuth is on),
   `/api/github/webhook`, which accepts only deliveries signed with the

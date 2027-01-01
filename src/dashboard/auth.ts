@@ -10,7 +10,7 @@ import { clientKeyOf, createRateLimiter, envInt } from '../lib/rate-limit.js';
 import { verifyAgentToken } from '../models/agent_tokens.js';
 import { verifyAccessToken } from '../models/oauth.js';
 import { isOAuthOpenPath, resourceMetadataUrl } from './oauth.js';
-import { createSessionCookie, hasDashboardSession, SESSION_COOKIE, SESSION_TTL_SECONDS } from './session-cookie.js';
+import { createSessionCookie, dashboardSessionAge, SESSION_COOKIE, SESSION_RENEW_AFTER_SECONDS, SESSION_TTL_SECONDS } from './session-cookie.js';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 /** Shorter tokens are accepted but warned about at start-up. */
@@ -129,6 +129,11 @@ function isHttps(c: Context): boolean {
   return new URL(c.req.url).protocol === 'https:' || (c.req.header('x-forwarded-proto') ?? '').split(',')[0]!.trim() === 'https';
 }
 
+/** Signs this browser in for the next SESSION_TTL_SECONDS. */
+function issueSession(c: Context, token: string): void {
+  setCookie(c, SESSION_COOKIE, createSessionCookie(token), { path: '/', httpOnly: true, secure: isHttps(c), sameSite: 'Lax', maxAge: SESSION_TTL_SECONDS });
+}
+
 function signinPage(next: string, error?: string): string {
   // The form matters for an installed PWA (iOS home screen): it has no address
   // bar and does not share Safari's cookies. POST keeps the token out of URLs.
@@ -143,7 +148,7 @@ ${error ? `<p style="color:#bf616a">${escHtml(error)}</p>` : ''}
 <input id="token" type="password" name="token" autocomplete="current-password" required autofocus style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border-radius:4px;border:1px solid #3b4252;background:#0f1216;color:#eceff4">
 <button type="submit" style="margin-top:16px;padding:10px 16px;font-size:16px;font-weight:600;border-radius:4px;border:1px solid #5e81ac;background:#5e81ac;color:#fff;cursor:pointer">Sign in</button>
 </form>
-<p style="font-size:13px;color:#9aa5b1">The sign-in lasts 30 days on this device. The token is the <code>SHINOBI_DASHBOARD_TOKEN</code> this server was started with, or the <code>dashboard-token</code> file in its config directory.</p>
+<p style="font-size:13px;color:#9aa5b1">This device stays signed in while you use it, and asks again after 30 days without a visit. The token is the <code>SHINOBI_DASHBOARD_TOKEN</code> this server was started with, or the <code>dashboard-token</code> file in its config directory.</p>
 <p style="font-size:13px;color:#9aa5b1">API clients send <code>Authorization: Bearer YOUR_TOKEN</code>.</p>
 </main></body></html>`;
 }
@@ -173,7 +178,7 @@ export function createAuthMiddleware(opts: AuthMiddlewareOptions): MiddlewareHan
         if (!failures.consume(clientKeyOf(c))) return tooMany();
         return c.html(signinPage(target, 'That is not the dashboard token.'), 401);
       }
-      setCookie(c, SESSION_COOKIE, createSessionCookie(token), { path: '/', httpOnly: true, secure: isHttps(c), sameSite: 'Lax', maxAge: SESSION_TTL_SECONDS });
+      issueSession(c, token);
       return c.redirect(target, 303);
     }
     if (path === SIGNOUT_PATH) {
@@ -185,7 +190,15 @@ export function createAuthMiddleware(opts: AuthMiddlewareOptions): MiddlewareHan
       return next();
     }
 
-    if (hasDashboardSession(c, token)) return next();
+    const sessionAge = dashboardSessionAge(c, token);
+    if (sessionAge !== null) {
+      await next();
+      // A device in use stays signed in: a cookie older than a day is replaced
+      // by one that lasts another 30 days, so only a device nobody opened the
+      // dashboard on for 30 days asks for the token again.
+      if (sessionAge > SESSION_RENEW_AFTER_SECONDS) issueSession(c, token);
+      return;
+    }
 
     const presented = headerCredential(c);
     const isMcp = path === '/mcp' || path.startsWith('/mcp/');

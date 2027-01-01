@@ -298,8 +298,9 @@ development tools. Plugins add tools named `plugin_*`.
   answers only requests made to `localhost` on the same machine.
 - With `SHINOBI_DASHBOARD_TOKEN` set, or when bound to another address, every
   request needs a credential. A browser signs in once on the sign-in page
-  with the dashboard token (the session lasts 30 days; **Sign out** is in the
-  sidebar). Scripts that call the dashboard API send it in a header:
+  with the dashboard token (it stays signed in while the device uses it and
+  asks again after 30 days without a visit; **Sign out** is in the sidebar).
+  Scripts that call the dashboard API send it in a header:
 
 ```bash
 curl -H "Authorization: Bearer $SHINOBI_DASHBOARD_TOKEN" http://127.0.0.1:8765/api/projects

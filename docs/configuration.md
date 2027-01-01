@@ -137,9 +137,11 @@ where `<token>` is the dashboard token, or on the paths listed under
 accepted in a URL. Without a credential a browser gets
 the sign-in page and returns to the page it asked for after signing in; other
 clients get `401`. The session cookie is signed with the token and does not
-contain it. It lasts 30 days, also on the server side, and changing the token
-ends every session. **Sign out** in the sidebar (`POST /auth/signout`) ends
-the session on that device.
+contain it. One cookie is valid for 30 days, also on the server side, and a
+device that keeps using the dashboard gets a new one once a day, so only a
+device left unused for 30 days asks for the token again. Changing the token
+ends every session, the renewed ones included. **Sign out** in the sidebar
+(`POST /auth/signout`) ends the session on that device.
 
 Wrong tokens are counted per client on every path: after
 `SHINOBI_AUTH_RATE_LIMIT` (10) in a minute, further wrong attempts from that

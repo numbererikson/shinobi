@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.2] — 2027-01-01
+
+### Fixed
+
+- **A device you use stays signed in to the dashboard.** The sign-in cookie
+  lasted 30 days from the moment you signed in, however often the device
+  was used, so every device that signed in on the same day asked for the
+  token again on the same day. A signed-in device now gets a new cookie
+  once a day; only a device left unused for 30 days asks again. Changing the
+  dashboard token still signs every device out.
+
 ## [0.24.1] — 2026-12-22
 
 ### Changed
