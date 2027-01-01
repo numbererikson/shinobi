@@ -15,6 +15,7 @@ import { upsertContext } from '../src/models/context.js';
 import { recordActivity } from '../src/models/activity.js';
 import { closeSession, openSession } from '../src/models/sessions.js';
 import { buildApp, startDashboard } from '../src/dashboard/server.js';
+import { createSessionCookie } from '../src/dashboard/session-cookie.js';
 
 applyPendingMigrations();
 
@@ -256,6 +257,14 @@ const sessionOk = withSession.status === 200;
 console.log(`${sessionOk ? 'PASS' : 'FAIL'}  GET / with the session cookie → 200  actual=${withSession.status}`);
 if (sessionOk) authPass++;
 
+// A device in use stays signed in: a cookie older than a day comes back renewed.
+const oldCookie = createSessionCookie(AUTH_TOKEN, Date.now() - 2 * 24 * 60 * 60 * 1000);
+const renewal = await authApp.fetch(new Request('http://localhost/', { headers: { Cookie: `shinobi_token=${oldCookie}` } }));
+const renewed = renewal.headers.get('set-cookie') ?? '';
+const renewOk = renewal.status === 200 && renewed.includes('shinobi_token=v1.') && !renewed.includes(oldCookie) && /Max-Age=2592000/.test(renewed);
+console.log(`${renewOk ? 'PASS' : 'FAIL'}  GET / with a two-day-old session cookie renews it for 30 days  status=${renewal.status}`);
+if (renewOk) authPass++;
+
 const signout = await authApp.fetch(new Request('http://localhost/auth/signout', { method: 'POST', headers: { Cookie: sessionCookie, Origin: 'http://localhost' } }));
 const cleared = signout.headers.get('set-cookie') ?? '';
 const signoutOk = signout.status === 303 && signout.headers.get('location') === '/auth/signin' && /shinobi_token=;/.test(cleared) && /Max-Age=0/i.test(cleared);
@@ -283,7 +292,7 @@ const formOk = loginPage.includes('<form method="post" action="/auth/signin"') &
 console.log(`${formOk ? 'PASS' : 'FAIL'}  401 HTML page offers a sign-in form`);
 if (formOk) authPass++;
 
-const totalExpected = routes.length + 2 + reviewCalls.length + 1 + draftCalls.length + detailExpectations.length + authExpectations.length + 6;
+const totalExpected = routes.length + 2 + reviewCalls.length + 1 + draftCalls.length + detailExpectations.length + authExpectations.length + 7;
 const totalActual = pass + detailChecks + authPass;
 console.log(`\n${totalActual}/${totalExpected} checks passed`);
 

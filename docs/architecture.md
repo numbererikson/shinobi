@@ -28,7 +28,7 @@ shinobi/
 │   ├── dashboard/
 │   │   ├── server.ts             Hono app: API routes, static files of the web app, start-up
 │   │   ├── auth.ts               the dashboard token, agent tokens, the sign-in form, failed-attempt limit
-│   │   ├── session-cookie.ts     the signed 30-day browser session
+│   │   ├── session-cookie.ts     the signed browser session, renewed while it is used
 │   │   ├── request-guard.ts      local-only mode and the cross-origin check
 │   │   ├── security-headers.ts   Content-Security-Policy and related headers
 │   │   ├── oauth.ts              OAuth 2.1 endpoints for MCP apps

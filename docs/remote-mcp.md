@@ -36,9 +36,11 @@ Authentication is on when `SHINOBI_DASHBOARD_TOKEN` is set, when
 - The **dashboard token** is the value of `SHINOBI_DASHBOARD_TOKEN`. When
   that is not set and authentication is on, a token is generated once and
   stored in `<config dir>/dashboard-token`. The browser signs in with it once
-  on the sign-in page and gets a signed 30-day session cookie; the cookie
-  does not contain the token. It can change settings and install plugins, so
-  treat it like a password and keep it out of agent configurations.
+  on the sign-in page and gets a signed session cookie that is renewed while
+  the device uses it (after 30 days without a visit it asks again); the
+  cookie does not contain the token. It can change settings and install
+  plugins, so treat it like a password and keep it out of agent
+  configurations.
 - An **agent token** is what you put into an MCP client. You create one per
   device or agent and can revoke each without touching the others, see
   [Create agent tokens](#create-agent-tokens). The dashboard token is also
@@ -556,7 +558,7 @@ dashboard token.
 
 - **Home-screen app.** iOS: Share → Add to Home Screen. Android: menu →
   Install app. The installed app keeps its own cookies, so it asks for the
-  token once more; the sign-in lasts 30 days.
+  token once more; it stays signed in while you use it.
 - **Push notifications.** In the dashboard open **Push notifications** →
   **Subscribe this device**. Under **This device** the page says whether the
   browser you are looking at is in the server's list; when the browser

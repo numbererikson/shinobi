@@ -85,7 +85,7 @@ them a Cloudflare service token.
 
 1. In a private browser window, open `https://shinobi.example.com`. The
    Cloudflare login appears. After it, Shinobi's own sign-in appears (once
-   per 30 days).
+   per device, and again after 30 days without a visit).
 2. Open `https://shinobi.example.com/health`. It shows `{"ok":true,…}` with
    no login.
 3. In the Claude app, start a new chat and ask for something that uses
