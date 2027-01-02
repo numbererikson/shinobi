@@ -8,7 +8,7 @@ import { resolveEmbeddingProvider } from '../services/embedding/factory.js';
 import { backfillEmbeddings, embeddingCoverage } from '../services/embedding/store.js';
 
 const HOW_TO =
-  'Semantic search is off. Set SHINOBI_EMBED_PROVIDER to local (built in; needs the optional package @huggingface/transformers), ollama, openai or voyage.\n';
+  'Semantic search is off. Set SHINOBI_EMBED_PROVIDER to local (built in; needs the optional package @huggingface/transformers) or ollama (your Ollama server).\n';
 
 export async function embedStatus(): Promise<void> {
   const provider = await resolveEmbeddingProvider();

@@ -30,12 +30,12 @@ describe('shinobi init', () => {
     // What `shinobi sync init` and the dashboard Settings page write.
     patchConfig({ sync: { repo_path: '/backups/shinobi-sync', branch: 'main', last_push_at: '2026-01-01T03:17:00.000Z' } });
     const envPath = join(tmp, 'config', '.env');
-    writeFileSync(envPath, 'OPENAI_API_KEY=keep-me\n', 'utf-8');
+    writeFileSync(envPath, 'SHINOBI_TIMEZONE=Europe/Berlin\n', 'utf-8');
 
     const second = runInit({ cwd: join(tmp, 'project-b') });
     expect(second.envCreated).toBe(false);
     expect(loadConfig().sync).toMatchObject({ repo_path: '/backups/shinobi-sync', branch: 'main', last_push_at: '2026-01-01T03:17:00.000Z' });
-    expect(readFileSync(envPath, 'utf-8')).toBe('OPENAI_API_KEY=keep-me\n');
+    expect(readFileSync(envPath, 'utf-8')).toBe('SHINOBI_TIMEZONE=Europe/Berlin\n');
   });
 
   it('--force rewrites the MCP client files but never the settings file or the sync set-up', () => {
@@ -45,7 +45,7 @@ describe('shinobi init', () => {
     expect(forced.mcpJsonPath).toBe(join(project, '.mcp.json'));
     expect(JSON.parse(readFileSync(join(project, '.mcp.json'), 'utf-8'))).toHaveProperty('mcpServers.shinobi');
     expect(forced.envCreated).toBe(false);
-    expect(readFileSync(join(tmp, 'config', '.env'), 'utf-8')).toBe('OPENAI_API_KEY=keep-me\n');
+    expect(readFileSync(join(tmp, 'config', '.env'), 'utf-8')).toBe('SHINOBI_TIMEZONE=Europe/Berlin\n');
     expect(loadConfig().sync?.repo_path).toBe('/backups/shinobi-sync');
   });
 });

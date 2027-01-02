@@ -5,7 +5,7 @@ export interface EmbeddingScores {
 }
 
 export interface EmbeddingProvider {
-  /** Provider family, e.g. 'openai', 'local'. */
+  /** Provider family: 'local' or 'ollama'. */
   readonly name: string;
   readonly dimensions: number;
   readonly model: string;
@@ -24,11 +24,11 @@ export interface EmbeddingProvider {
   embed(text: string): Promise<Float32Array>;
 }
 
-export type EmbeddingProviderKind = 'local' | 'openai' | 'voyage' | 'ollama' | 'auto' | 'none';
+export type EmbeddingProviderKind = 'local' | 'ollama' | 'auto' | 'none';
 
 export type ConcreteProviderKind = Exclude<EmbeddingProviderKind, 'auto' | 'none'>;
 
-/** Cut-offs for providers that do not set their own (match and recall tuned on OpenAI / Voyage / nomic; warn not measured). */
+/** Cut-offs for providers that do not set their own (match and recall tuned on nomic-embed-text; warn not measured). */
 export const DEFAULT_SCORES: EmbeddingScores = { match: 0.55, recall: 0.45, warn: 0.65 };
 
 export const scoresOf = (provider: EmbeddingProvider): EmbeddingScores => provider.scores ?? DEFAULT_SCORES;

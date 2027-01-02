@@ -1,5 +1,5 @@
 import { findPlugin } from './state.js';
-import { isModuleEnabled } from '../modules.js';
+import { isModuleEnabled, modulePositions, placeOf } from '../modules.js';
 import { resolveOwnedTool, withTimeout } from './invoke.js';
 
 /**
@@ -173,10 +173,42 @@ function summary(p: RegisteredPage): PluginPageSummary {
   };
 }
 
+/** The first page of a plugin, in the order it asks for; null when it has none. */
+function firstPageOf(pluginName: string): RegisteredPage | null {
+  let first: RegisteredPage | null = null;
+  for (const page of pages.values()) {
+    if (page.plugin !== pluginName) continue;
+    if (!first || (page.def.order ?? 100) < (first.def.order ?? 100)) first = page;
+  }
+  return first;
+}
+
+/** The order a plugin asks for: the lowest `order` of its pages; a plugin without a page comes last. */
+export function pageOrderOf(pluginName: string): number {
+  const first = firstPageOf(pluginName);
+  return first ? (first.def.order ?? 100) : Number.MAX_SAFE_INTEGER;
+}
+
+/** The name the sidebar shows for a plugin: the title of its first page; null when it has none. */
+export function pageTitleOf(pluginName: string): string | null {
+  return firstPageOf(pluginName)?.def.title ?? null;
+}
+
+/**
+ * The sidebar's apps: in the owner's order of their modules (Settings →
+ * Modules), then the order the plugin asks for, then by title. listModules()
+ * sorts the modules by the same rule, so both lists agree.
+ */
 export function listPluginPages(): PluginPageSummary[] {
+  const positions = modulePositions();
   return [...pages.values()]
     .filter((p) => isModuleEnabled(p.plugin))
-    .sort((a, b) => (a.def.order ?? 100) - (b.def.order ?? 100) || a.def.title.localeCompare(b.def.title))
+    .sort(
+      (a, b) =>
+        placeOf(positions, a.plugin) - placeOf(positions, b.plugin) ||
+        (a.def.order ?? 100) - (b.def.order ?? 100) ||
+        a.def.title.localeCompare(b.def.title),
+    )
     .map(summary);
 }
 

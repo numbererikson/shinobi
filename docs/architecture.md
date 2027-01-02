@@ -35,7 +35,7 @@ shinobi/
 │   │   ├── settings-store.ts     reading and writing <config dir>/.env
 │   │   └── recall.ts             search for the dashboard
 │   └── services/
-│       ├── embedding/            providers (local, ollama, openai, voyage), detection, storage, backfill
+│       ├── embedding/            providers (local, ollama), detection, storage, backfill
 │       ├── dead-ends/            ranking (find), suggestions, dependency and staleness checks
 │       ├── plugins/              discovery, registry, read-only API, pages, schedules, notifications, settings, file installs
 │       ├── hooks/claude-code.ts  answers the Claude Code hook

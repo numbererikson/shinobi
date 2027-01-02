@@ -252,7 +252,7 @@ export default function register(registry) {
       id: 'music',            // /apps/music — lowercase, digits, dashes; unique across plugins
       title: 'Music',
       icon: 'music',          // music | shield | dumbbell | swords | home | chart | list | package
-      order: 10,              // sidebar position (lower first), optional
+      order: 10,              // sidebar position (lower first), optional; the owner's order on Settings → Modules comes first
       theme: 'default',       // optional colour preset for this page: default | hologram (0.13.0+)
       render: async () => ({
         refreshSeconds: 5,    // optional auto-refresh while the page is open (min 2)

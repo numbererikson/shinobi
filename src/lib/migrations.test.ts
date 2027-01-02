@@ -101,6 +101,14 @@ describe('the shipped migrations', () => {
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 
+  it('give modules a place for the owner\'s order of the apps, empty until it is set', () => {
+    applyPendingMigrations(db, migrationsDir());
+    const columns = (db.prepare('PRAGMA table_info(modules)').all() as { name: string }[]).map((c) => c.name);
+    expect(columns).toEqual(['id', 'enabled', 'updated_at', 'position']);
+    db.prepare("INSERT INTO modules (id) VALUES ('user/a')").run();
+    expect(db.prepare("SELECT enabled, position FROM modules WHERE id = 'user/a'").get()).toEqual({ enabled: 1, position: null });
+  });
+
   it('drop notes.audio_path, and keep the notes and their word search', () => {
     const upTo = mkdtempSync(join(tmpdir(), 'shinobi-migrations-upto-'));
     try {

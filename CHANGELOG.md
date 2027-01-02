@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] — 2027-01-02
+
+### Added
+
+- **You set the order of the apps.** The arrows next to each plugin on
+  Settings → Modules move it up or down, and the sidebar follows. The order
+  is kept per server (migration 0032 gives modules a place); Development
+  stays first, a plugin you have not placed follows the placed ones in the
+  order it asks for, and switching a module on or off keeps its place.
+  Settings → Modules lists the plugins in the sidebar's order and under the
+  sidebar's names ("AdGuard", "The System"), where it used to show names
+  made from the file name ("Adguard", "Fitness") in the order the files
+  loaded; the morning brief names a plugin the same way.
+
+### Removed
+
+- **OpenAI and Voyage for search by meaning.** They sent the text of your
+  tasks, decisions and dead ends to a third party. Search by meaning runs on
+  the built-in model or on your own Ollama; `SHINOBI_EMBED_PROVIDER` takes
+  `auto`, `local`, `ollama` or `none`, and another value is reported and
+  read as `auto` (a server that used OpenAI or Voyage re-embeds its rows in
+  the background on the next start). `OPENAI_API_KEY`, `VOYAGE_API_KEY` and
+  `SHINOBI_EMBED_API_KEY` are no longer read and are gone from the Settings
+  page; you can delete them from your settings.
+- **An unused helper** of the plugin settings (`getPluginSetting`).
+
 ## [0.25.0] — 2027-01-02
 
 ### Added

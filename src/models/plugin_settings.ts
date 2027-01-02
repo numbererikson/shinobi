@@ -23,13 +23,6 @@ function decode(plugin: string, row: Row): PluginSettingValue | null {
   return json === null ? null : parseJsonOrNull<PluginSettingValue>(json);
 }
 
-export function getPluginSetting(plugin: string, key: string): PluginSettingValue | null {
-  const row = getDb()
-    .prepare<[string, string], Row>('SELECT key, value, sealed FROM plugin_settings WHERE plugin = ? AND key = ?')
-    .get(plugin, key);
-  return row ? decode(plugin, row) : null;
-}
-
 /** Every readable stored value of one plugin, in one query. */
 export function getPluginSettings(plugin: string): Map<string, PluginSettingValue> {
   const rows = getDb()

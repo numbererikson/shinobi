@@ -9,17 +9,15 @@ Without a provider everything still works on SQLite FTS5 word search.
 
 `SHINOBI_EMBED_PROVIDER` picks one:
 
-| Value | What runs | Cost | Leaves the machine |
-|---|---|---|---|
-| `auto` *(default)* | the first available of: ollama → local → voyage → openai | — | — |
-| `local` | a small multilingual model inside Shinobi (built in) | free | no (one model download) |
-| `ollama` | your Ollama server (`nomic-embed-text` by default) | free | no |
-| `voyage` | Voyage AI, `VOYAGE_API_KEY` | free tier | yes |
-| `openai` | OpenAI, `OPENAI_API_KEY` | paid (cents) | yes |
-| `none` | nothing; word search only | free | no |
+| Value | What runs |
+|---|---|
+| `auto` *(default)* | Ollama when it serves `nomic-embed-text`, else the built-in model, else none |
+| `local` | a small multilingual model inside Shinobi (built in; one model download) |
+| `ollama` | your Ollama server (`nomic-embed-text` by default), on this machine or another of yours |
+| `none` | nothing; word search only |
 
-`auto` prefers what stays on your machine: an Ollama you set up on purpose,
-then the built-in model, and an API only when neither is there.
+Every provider runs on a machine of yours: the text of your tasks, decisions
+and dead ends is never sent to a third party for embedding.
 
 ## Built in (`local`)
 
@@ -119,15 +117,12 @@ curl http://127.0.0.1:8765/api/embedding/detect
 ```
 
 returns what `auto` would pick (Ollama reachability and models, whether the
-built-in package is installed, which API keys are present) without loading
-anything. The server also logs the result when it first resolves a provider:
+built-in package is installed) without loading anything. The server also logs the result when it first resolves a provider:
 
 ```
 embedding auto-detect:
   ollama: reachable=false has_nomic=false (http://localhost:11434)
   local (built in): installed, model Xenova/paraphrase-multilingual-MiniLM-L12-v2
-  voyage api key: absent
-  openai api key: absent
   → selected: local
 ```
 
@@ -148,8 +143,6 @@ pull a multilingual model and set `SHINOBI_EMBED_MODEL` (and
 ```ini
 SHINOBI_EMBED_MODEL=Xenova/multilingual-e5-small   # local (any transformers.js feature-extraction model)
 SHINOBI_EMBED_MODEL=nomic-embed-text:v1.5          # ollama
-SHINOBI_EMBED_MODEL=voyage-3                       # voyage
-SHINOBI_EMBED_MODEL=text-embedding-3-large         # openai
 SHINOBI_EMBED_DIMS=768                             # vector size of a custom model
 SHINOBI_OLLAMA_URL=http://other-host:11434         # remote Ollama
 ```

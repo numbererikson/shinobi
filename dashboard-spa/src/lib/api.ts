@@ -719,6 +719,14 @@ export function setModuleEnabled(id: string, enabled: boolean): Promise<{ ok: bo
   });
 }
 
+/** The owner's order of the apps: every plugin module id, first to last. */
+export function setModuleOrder(ids: string[]): Promise<{ ok: boolean; modules: ModuleInfo[] }> {
+  return jsonFetch<{ ok: boolean; modules: ModuleInfo[] }>('/api/modules/order', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  });
+}
+
 // ---- Single-file plugins (Plugins page) ----
 
 export interface PluginFileInfo {

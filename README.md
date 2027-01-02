@@ -96,8 +96,8 @@ instead of blocking a fix that may now work.
 - **Plans and context.** Versioned plans; per-project conventions, test and
   deploy notes; rules of yours that apply to every project.
 - **Recall.** Search over decisions, dead ends, notes and tasks: by meaning
-  with the built-in embedding model (or Ollama, OpenAI, Voyage), by words
-  (SQLite FTS5) without one.
+  with the built-in embedding model or your own Ollama (nothing goes to a
+  third party), by words (SQLite FTS5) without one.
 - **Timeline.** Every write is recorded, and `link_commit` ties commits to
   tasks.
 - **Dashboard.** A web UI for all of the above: board, decisions, dead ends,
@@ -386,7 +386,7 @@ ones most people need:
 | `SHINOBI_DASHBOARD_PORT` | `8765` | Port of the dashboard and of `/mcp` |
 | `SHINOBI_DASHBOARD_HOST` | `127.0.0.1` | Bind address |
 | `SHINOBI_DASHBOARD_TOKEN` | none | Sets the dashboard token and switches authentication on |
-| `SHINOBI_EMBED_PROVIDER` | `auto` | `auto`, `local`, `ollama`, `openai`, `voyage` or `none` |
+| `SHINOBI_EMBED_PROVIDER` | `auto` | `auto`, `local`, `ollama` or `none` |
 
 Every variable: [docs/configuration.md](docs/configuration.md).
 
@@ -476,7 +476,7 @@ you delete that folder. For a Docker server: `docker compose down`, then
 | MCP | `@modelcontextprotocol/sdk`, over stdio and streamable HTTP |
 | Storage | SQLite through `better-sqlite3` (WAL), forward-only migrations with checksums |
 | Dashboard | Hono server, React single-page app, same process as `/mcp` under `serve` |
-| Search | SQLite FTS5; embeddings from a built-in multilingual model (transformers.js, optional dependency) or Ollama, OpenAI, Voyage |
+| Search | SQLite FTS5; embeddings from a built-in multilingual model (transformers.js, optional dependency) or your own Ollama |
 
 More: [docs/architecture.md](docs/architecture.md).
 
