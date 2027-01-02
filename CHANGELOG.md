@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.2] — 2027-01-02
+
+### Changed
+
+- **A new icon.** The app icon (home screen, browser tab, the PNGs for
+  Android and iPhone) is the green hexagon with 忍 from the new look, drawn
+  as strokes so it looks the same on every device; the top bar's mark is the
+  same drawing in the colours of the theme in use. The web app manifest and
+  the page's theme colour are the new background (`#010603`), and the
+  service worker's cache name moves on so devices drop the old icon. On an
+  iPhone, a Shinobi already on the home screen keeps the old icon until it is
+  removed and added again.
+- **The sign-in and connect pages** use the new palette and icon instead of
+  the old grey-blue.
+
 ## [0.27.1] — 2027-01-02
 
 ### Fixed

@@ -1,22 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5E81AC"/>
-      <stop offset="1" stop-color="#2E3B52"/>
-    </linearGradient>
-  </defs>
-  <!-- Full square: iOS and Android round the corners themselves. -->
-  <rect width="512" height="512" fill="url(#bg)"/>
-  <!-- Headband tails, behind the hood -->
-  <path d="M352 168 C 392 150, 418 122, 436 92" fill="none" stroke="#88C0D0" stroke-width="22" stroke-linecap="round"/>
-  <path d="M356 190 C 400 186, 430 168, 456 146" fill="none" stroke="#88C0D0" stroke-width="18" stroke-linecap="round"/>
-  <!-- Hood -->
-  <circle cx="256" cy="276" r="150" fill="#161A21"/>
-  <!-- Headband -->
-  <path d="M120 214 Q 256 160 392 214" fill="none" stroke="#88C0D0" stroke-width="22" stroke-linecap="round"/>
-  <!-- Eye slit -->
-  <rect x="150" y="238" width="212" height="72" rx="36" fill="#ECEFF4"/>
-  <!-- Eyes -->
-  <path d="M184 262 L 238 270 Q 234 290 210 290 Q 188 288 184 262 Z" fill="#161A21"/>
-  <path d="M328 262 L 274 270 Q 278 290 302 290 Q 324 288 328 262 Z" fill="#161A21"/>
+  <!-- Shinobi: the green hexagon of the top bar with 忍 drawn as strokes (no font needed).
+       Full square: iOS and Android round the corners themselves. -->
+  <defs><radialGradient id="halo" cx="50%" cy="50%" r="55%"><stop offset="0" stop-color="#39ff88" stop-opacity=".28"/><stop offset="1" stop-color="#39ff88" stop-opacity="0"/></radialGradient><filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="fill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4ffef"/><stop offset=".45" stop-color="#39ff88"/><stop offset="1" stop-color="#00d8a8"/></linearGradient></defs>
+  <rect width="512" height="512" fill="#010603"/>
+  <rect width="512" height="512" fill="url(#halo)"/>
+  <polygon points="256,66 420.5,161 420.5,351 256,446 91.5,351 91.5,161" fill="url(#fill)" filter="url(#glow)"/>
+  <g transform="translate(141 138) scale(2.3)" fill="none" stroke="#01140a" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" ><path d="M27 15 H71 V43 L63 39"/><path d="M51 21 Q47 39 25 49"/><path d="M31 27 L38 34"/><path d="M20 64 L13 79"/><path d="M33 58 L35 82 Q36 90 46 90 H66 L73 80"/><path d="M49 59 L56 70"/><path d="M73 59 L84 73"/></g>
 </svg>

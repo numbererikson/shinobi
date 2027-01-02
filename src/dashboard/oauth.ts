@@ -96,9 +96,9 @@ function redirectWith(c: Context, redirectUri: string, params: Record<string, st
 function page(title: string, body: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="/icon-192.svg" type="image/svg+xml">
 <title>${esc(title)}</title></head>
-<body style="font-family:-apple-system,Segoe UI,sans-serif;background:#0f1216;color:#d8dee9;display:flex;justify-content:center;padding:24px">
-<main style="max-width:440px;width:100%;background:#161b22;border:1px solid #2a313c;border-radius:8px;padding:24px">
-<h2 style="margin-top:0;color:#eceff4">🥷 ${esc(title)}</h2>
+<body style="font-family:-apple-system,Segoe UI,sans-serif;background:#010603;color:#e4ffef;display:flex;justify-content:center;padding:24px">
+<main style="max-width:440px;width:100%;background:#06140d;border:1px solid #1f5236;border-radius:8px;padding:24px">
+<h2 style="margin-top:0;color:#e4ffef"><img src="/icon-192.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:10px;border-radius:9px">${esc(title)}</h2>
 ${body}
 </main></body></html>`;
 }
@@ -140,11 +140,11 @@ function consentPage(c: Context, p: AuthorizeParams, clientName: string, redirec
     .join('');
   const csrf = loggedIn ? `<input type="hidden" name="csrf" value="${esc(csrfFor(dashboardToken, p))}">` : '';
   const tokenField = loggedIn
-    ? '<p style="color:#a3be8c">You are signed in to this Shinobi.</p>'
+    ? '<p style="color:#b6ff3b">You are signed in to this Shinobi.</p>'
     : `<label style="display:block;margin:12px 0 4px">Dashboard token</label>
 <input name="token" type="password" autocomplete="current-password" required
- style="width:100%;box-sizing:border-box;padding:8px;background:#0f1216;color:#d8dee9;border:1px solid #3b4252;border-radius:4px">
-<p style="font-size:12px;color:#6b7785">The same token you open the dashboard with. It is checked here and never sent to the app.</p>`;
+ style="width:100%;box-sizing:border-box;padding:8px;background:#010603;color:#e4ffef;border:1px solid #1f5236;border-radius:4px">
+<p style="font-size:12px;color:#8fbfa2">The same token you open the dashboard with. It is checked here and never sent to the app.</p>`;
   const host = (() => {
     try {
       return new URL(redirectUri).host;
@@ -157,11 +157,11 @@ function consentPage(c: Context, p: AuthorizeParams, clientName: string, redirec
     page(
       'Connect to Shinobi',
       `<p><strong>${esc(clientName)}</strong> (${esc(host)}) wants to use your Shinobi: projects, notes, plugins and everything else the MCP tools can do.</p>
-${error ? `<p style="color:#bf616a">${esc(error)}</p>` : ''}
+${error ? `<p style="color:#ff4d6d">${esc(error)}</p>` : ''}
 <form method="post" action="/oauth/authorize">${hidden}${csrf}${tokenField}
 <div style="display:flex;gap:8px;margin-top:16px">
-<button name="action" value="approve" style="${btn};background:#5e81ac;border-color:#5e81ac;color:#fff">Allow</button>
-<button name="action" value="deny" formnovalidate style="${btn};background:transparent;border-color:#3b4252;color:#d8dee9">Deny</button>
+<button name="action" value="approve" style="${btn};background:#39ff88;border-color:#39ff88;color:#010603">Allow</button>
+<button name="action" value="deny" formnovalidate style="${btn};background:transparent;border-color:#1f5236;color:#e4ffef">Deny</button>
 </div></form>`,
     ),
     error ? 401 : 200,
