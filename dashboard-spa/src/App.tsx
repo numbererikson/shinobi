@@ -1,6 +1,7 @@
 import { createBrowserRouter, createRoutesFromElements, Route, RouterProvider } from 'react-router-dom';
 import { Layout } from './components/Layout';
-import { Home } from './pages/Home';
+import { Today } from './pages/Today';
+import { Projects } from './pages/Projects';
 import { ProjectLayout } from './pages/ProjectLayout';
 import { Kanban } from './pages/project/Kanban';
 import { Subtasks } from './pages/project/Subtasks';
@@ -34,7 +35,8 @@ import { followTappedNotifications } from './lib/tapped-notification';
 const router = createBrowserRouter(
   createRoutesFromElements(
     <Route element={<Layout />} errorElement={<RouteError />}>
-      <Route path="/" element={<Home />} />
+      <Route path="/" element={<Today />} />
+      <Route path="/projects" element={<Projects />} />
       <Route path="/settings" element={<Settings />} />
       <Route path="/approvals" element={<Approvals />} />
       <Route path="/learned" element={<Learned />} />

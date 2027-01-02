@@ -617,8 +617,6 @@ export interface PluginFormField {
   options?: { value: string; label: string }[];
 }
 
-export type PluginPageTheme = 'default' | 'hologram';
-
 export interface PluginPageSummary {
   id: string;
   title: string;
@@ -627,7 +625,6 @@ export interface PluginPageSummary {
 }
 
 export interface PluginPage extends PluginPageSummary {
-  theme: PluginPageTheme;
   blocks: PluginBlock[];
   refreshSeconds: number | null;
   error: string | null;
@@ -638,6 +635,19 @@ export interface PluginActionResponse {
   error?: string;
   result?: unknown;
   page?: PluginPage;
+}
+
+/** One app's part of Today: the lines its plugin writes for the morning brief. */
+export interface TodayTile {
+  plugin: string;
+  module: string;
+  page: string | null;
+  icon: string | null;
+  lines: string[];
+}
+
+export function getTodayTiles(): Promise<{ tiles: TodayTile[] }> {
+  return jsonFetch<{ tiles: TodayTile[] }>('/api/today/tiles');
 }
 
 export function listPluginPages(): Promise<{ pages: PluginPageSummary[] }> {

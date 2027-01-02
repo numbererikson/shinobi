@@ -7,7 +7,7 @@ import { applyPendingMigrations } from '../../lib/migrations.js';
 import { closeDb } from '../../lib/db.js';
 import { createApi } from '../plugins/api.js';
 import { createInProcessRegistry } from '../plugins/registry.js';
-import { setModuleEnabled } from '../modules.js';
+import { ensureModulePositions, setModuleEnabled } from '../modules.js';
 import { deletePluginState, getPluginState } from '../../models/plugin_state.js';
 import { createDraft } from '../../models/decision_drafts.js';
 import { logDeadEnd, markDeadEndStale, suggestDeadEnd } from '../../models/dead_ends.js';
@@ -47,8 +47,10 @@ describe('sectionLines', () => {
 describe('composeBrief', () => {
   it('starts with the problems, then plugin sections in order, skipping switched-off modules and failed renders', async () => {
     const api = createApi();
-    registerBriefSection('user/b', { id: 'later', order: 50, render: () => '🔔 Today: dentist 09:00' }, api);
-    registerBriefSection('user/a', { id: 'first', order: 10, render: () => ['👨‍👧 Kids: quiet day'] }, api);
+    registerBriefSection('user/b', { id: 'later', render: () => '🔔 Today: dentist 09:00' }, api);
+    registerBriefSection('user/a', { id: 'first', render: () => ['👨‍👧 Kids: quiet day'] }, api);
+    // The sections follow the places of their modules (as the sidebar): a was installed before b.
+    ensureModulePositions(['user/a', 'user/b']);
     registerBriefSection('user/c', { id: 'off', render: () => 'hidden' }, api);
     registerBriefSection('user/d', { id: 'broken', render: () => { throw new Error('boom'); } }, api);
     registerBriefSection('user/e', { id: 'empty', render: () => null }, api);

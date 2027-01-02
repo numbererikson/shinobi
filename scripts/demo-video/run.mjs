@@ -144,7 +144,7 @@ try {
     for (let i = 0; i * CH < info.size; i++) parts.push(Buffer.from(await page.eval(`window.__chunk(${i}, ${CH})`), 'base64'));
     const video = join(opt.out, `demo-${lang}.mp4`);
     writeFileSync(video, Buffer.concat(parts));
-    const poster = await page.eval("(() => { window.__frame(12.2); return document.getElementById('c').toDataURL('image/webp', 0.86); })()");
+    const poster = await page.eval("(() => { window.__frame(7.9); return document.getElementById('c').toDataURL('image/webp', 0.86); })()");
     writeFileSync(join(opt.out, `demo-poster-${lang}.webp`), Buffer.from(poster.split(',')[1], 'base64'));
 
     // The file must play and seek to its end.

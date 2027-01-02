@@ -3,7 +3,8 @@
 // The plugin is loaded the way a server loads it, into a Shinobi of its own:
 // an empty database in a temporary directory, no settings, no devices. What
 // it registers and shows is printed, with everything that is wrong, so whoever
-// writes it (mostly an agent) sees the same thing the owner would.
+// writes it (mostly an agent) sees the same thing the owner would. The plugins
+// bundled with Shinobi are not loaded: what is printed is the file's alone.
 
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,6 +22,7 @@ import { pluginNameOf } from '../services/plugins/discovery.js';
 import { listPluginSchedules, runPluginSchedule } from '../services/plugins/schedules.js';
 import { declaredSettings, saveSettings } from '../services/plugins/settings.js';
 import { findPlugin } from '../services/plugins/state.js';
+import { checkTheme, themeProviderOf } from '../services/plugins/themes.js';
 
 const CALL_TIMEOUT_MS = 30_000;
 const MAX_SHOWN = 4_000;
@@ -107,7 +109,7 @@ export async function pluginCheck(file: string, steps: readonly CheckStep[] = []
 
   const problems: string[] = [];
   try {
-    await initToolRuntime();
+    await initToolRuntime({ bundled: false });
     const plugin = findPlugin(pluginNameOf(name));
     if (!plugin || plugin.error) {
       print(`${name} does not load: ${plugin?.error ?? 'it was not found'}`);
@@ -133,6 +135,31 @@ export async function pluginCheck(file: string, steps: readonly CheckStep[] = []
         const traits = [s.kind, ...(s.secret ? ['secret'] : []), ...(s.required ? ['required'] : []), ...(s.default !== undefined ? [`default ${JSON.stringify(s.default)}`] : [])];
         print(`  ${s.key}: ${s.label} (${traits.join(', ')})`);
       }
+    }
+
+    const themes = themeProviderOf(plugin.name);
+    if (themes) {
+      let offered: unknown[] = [];
+      try {
+        const answer = await withTimeout(Promise.resolve().then(() => themes()), CALL_TIMEOUT_MS, 'registerThemes provider');
+        if (!Array.isArray(answer)) throw new Error('it must return a list of themes');
+        offered = answer;
+      } catch (err) {
+        problems.push(`themes: ${errorText(err)}`);
+      }
+      print(`\nThemes (${offered.length})`);
+      const ids = new Set<string>();
+      offered.forEach((raw, i) => {
+        try {
+          const theme = checkTheme(raw);
+          if (ids.has(theme.id)) throw new Error(`theme '${theme.id}' is offered twice`);
+          ids.add(theme.id);
+          print(`  ${theme.id}: ${theme.name}${theme.description ? ` (${theme.description})` : ''}`);
+        } catch (err) {
+          print(`  theme ${i + 1}: left out`);
+          problems.push(`theme ${i + 1}: ${errorText(err)}`);
+        }
+      });
     }
 
     // A page has to work before there is anything to show, which is how the owner sees it first.

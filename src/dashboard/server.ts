@@ -46,6 +46,8 @@ import { listLinksForProject } from '../models/pr_links.js';
 import { detectAvailableProvider } from '../services/embedding/detect.js';
 import { listLoadedPlugins } from '../services/plugins/state.js';
 import { listPluginPages, renderPluginPage, runPluginPageAction } from '../services/plugins/pages.js';
+import { hostThemes } from '../services/plugins/themes.js';
+import { todayTiles } from '../services/brief/today.js';
 import { runPluginPushAction } from '../services/plugins/notify.js';
 import { dismissProposal, installProposal, listProposals } from '../services/plugins/proposals.js';
 import { addPluginWish, listPluginWishes, removePluginWish } from '../models/plugin_wishes.js';
@@ -846,7 +848,7 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     return c.json({ ok: true, modules: listModules(allTools().filter((t) => moduleOfTool(t.name) === DEVELOPMENT).length) });
   });
 
-  // ---- Plugin pages (sidebar → Apps) ----
+  // ---- Plugin pages (the apps in the dock) ----
 
   app.get('/api/plugin-pages', (c) => c.json({ pages: listPluginPages() }));
 
@@ -877,6 +879,30 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
         return c.json({ ok: true, result: r.result, page: r.page });
     }
   });
+
+  // ---- Themes: the dashboard's colours, offered by plugins (registry.registerThemes) ----
+
+  app.get('/api/themes', async (c) => c.json(await hostThemes.list()));
+
+  app.put('/api/themes/selected', async (c) => {
+    let body: { id?: unknown };
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'invalid JSON body' }, 400);
+    }
+    if (typeof body.id !== 'string') return c.json({ ok: false, error: 'id (a theme id) required' }, 400);
+    try {
+      await hostThemes.select(body.id);
+    } catch (err) {
+      return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+    return c.json({ ok: true, selected: body.id });
+  });
+
+  // ---- Today: what each plugin has to say now (its morning brief sections) ----
+
+  app.get('/api/today/tiles', async (c) => c.json({ tiles: await todayTiles() }));
 
   // A button on a plugin push notification: the service worker sends only the
   // one-time token; the server maps it to the plugin's own tool.

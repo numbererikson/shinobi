@@ -1,6 +1,6 @@
 # Demo video
 
-`run.mjs` records the 57-second demo of Shinobi that the website shows, with
+`run.mjs` records the 62-second demo of Shinobi that the website shows, with
 Croatian and English captions. It starts a throwaway Shinobi with invented
 data, takes screenshots of the dashboard in headless Chrome, draws the scenes
 on a 1920×1080 canvas and records them with the browser's own `MediaRecorder`
@@ -35,7 +35,7 @@ variable of your environment, so it never reaches your own Shinobi. Each
 language records in real time, about a minute.
 
 For each language it writes `demo-<lang>.mp4` and `demo-poster-<lang>.webp`
-(the frame with the dead end, at 12.2 s), and checks that the video plays to
+(the Today screen, at 7.9 s), and checks that the video plays to
 its full length. The website serves them as `/shinobi/video/demo-<lang>.mp4`
 and `/shinobi/images/demo-poster-<lang>.webp`; the README shows the English
 poster as `docs/img/demo-poster.webp`. It also writes

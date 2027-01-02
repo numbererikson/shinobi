@@ -1,4 +1,4 @@
-import { BarChart3, Dumbbell, Home, List, Music, Package, Shield, Swords, type LucideIcon } from 'lucide-react';
+import { BarChart3, Dumbbell, Home, List, Music, Package, Palette, Shield, Swords, type LucideIcon } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
   music: Music,
@@ -9,6 +9,7 @@ const ICONS: Record<string, LucideIcon> = {
   chart: BarChart3,
   list: List,
   package: Package,
+  palette: Palette,
 };
 
 export function PluginIcon({ name, className }: { name: string; className?: string }) {

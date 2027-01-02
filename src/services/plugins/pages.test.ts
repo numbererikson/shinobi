@@ -8,6 +8,7 @@ import { applyPendingMigrations } from '../../lib/migrations.js';
 import { appendTool, resetTools } from '../../server/tools/registry.js';
 import { recordPlugin, resetPluginState } from './state.js';
 import {
+  firstPageOf,
   listPluginPages,
   registerPluginPage,
   renderPluginPage,
@@ -48,15 +49,16 @@ afterEach(() => {
 });
 
 describe('registerPluginPage', () => {
-  it('lists pages sorted by order then title, with a safe icon', () => {
+  it('lists a plugin\'s pages in the order it registered them, with a safe icon; a number of its own changes nothing', () => {
     plugin('user/a');
     registerPluginPage('user/a', { id: 'zeta', title: 'Zeta', icon: 'music', render: () => [] });
     registerPluginPage('user/a', { id: 'alpha', title: 'Alpha', icon: 'not-an-icon', render: () => [] });
-    registerPluginPage('user/a', { id: 'first', title: 'Zz first', order: 1, render: () => [] });
+    // A plugin written for an older host may still pass order: it is not a place.
+    registerPluginPage('user/a', { id: 'first', title: 'Zz first', order: 1, render: () => [] } as Parameters<typeof registerPluginPage>[1]);
     expect(listPluginPages()).toEqual([
-      { id: 'first', title: 'Zz first', icon: 'package', plugin: 'user/a' },
-      { id: 'alpha', title: 'Alpha', icon: 'package', plugin: 'user/a' },
       { id: 'zeta', title: 'Zeta', icon: 'music', plugin: 'user/a' },
+      { id: 'alpha', title: 'Alpha', icon: 'package', plugin: 'user/a' },
+      { id: 'first', title: 'Zz first', icon: 'package', plugin: 'user/a' },
     ]);
   });
 
@@ -300,15 +302,24 @@ describe('form block', () => {
   });
 });
 
-describe('page theme', () => {
-  it('renders the chosen preset and falls back to default for unknown ones', async () => {
+describe('a page colour preset of older plugins', () => {
+  it('is ignored: the page registers and renders, without a theme field', async () => {
     plugin('user/t');
-    registerPluginPage('user/t', { id: 'glow', title: 'Glow', theme: 'hologram', icon: 'swords', render: () => [] });
-    registerPluginPage('user/t', { id: 'odd', title: 'Odd', theme: 'neon' as never, render: () => [] });
-    registerPluginPage('user/t', { id: 'plain', title: 'Plain', render: () => [] });
-    expect(await renderPluginPage('glow')).toMatchObject({ theme: 'hologram', icon: 'swords' });
-    expect(await renderPluginPage('odd')).toMatchObject({ theme: 'default' });
-    expect(await renderPluginPage('plain')).toMatchObject({ theme: 'default' });
+    // Plugins written for hosts before dashboard themes may still pass theme: 'hologram'.
+    registerPluginPage('user/t', { id: 'glow', title: 'Glow', theme: 'hologram', icon: 'swords', render: () => [{ type: 'text', text: 'hi' }] } as Parameters<typeof registerPluginPage>[1]);
+    const page = await renderPluginPage('glow');
+    expect(page).toMatchObject({ id: 'glow', icon: 'swords', blocks: [{ type: 'text', text: 'hi' }], error: null });
+    expect(page).not.toHaveProperty('theme');
+  });
+});
+
+describe('firstPageOf', () => {
+  it('names the first page a plugin registered, with its icon (palette is one), or null', () => {
+    plugin('user/p');
+    registerPluginPage('user/p', { id: 'paint', title: 'Paint', icon: 'palette', render: () => [] });
+    registerPluginPage('user/p', { id: 'later', title: 'Later', icon: 'music', render: () => [] });
+    expect(firstPageOf('user/p')).toEqual({ id: 'paint', title: 'Paint', icon: 'palette', plugin: 'user/p' });
+    expect(firstPageOf('user/none')).toBeNull();
   });
 });
 

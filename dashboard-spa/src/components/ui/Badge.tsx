@@ -9,14 +9,14 @@ interface BadgeProps {
 }
 
 const variantClass: Record<NonNullable<BadgeProps['variant']>, string> = {
-  default: 'bg-border-2 text-text',
-  'status-todo': 'bg-border text-text',
-  'status-in_progress': 'bg-accent-2 text-white',
-  'status-done': 'bg-text-dim text-text',
-  'priority-urgent': 'bg-danger text-white',
-  'priority-high': 'bg-orange text-bg',
-  'priority-medium': 'bg-warning text-bg',
-  'priority-low': 'bg-border-2 text-text',
+  default: 'text-text-muted bg-text-muted/10 shadow-[inset_0_0_0_1px_rgb(var(--c-text-muted)/0.45)]',
+  'status-todo': 'text-text-muted bg-text-muted/10 shadow-[inset_0_0_0_1px_rgb(var(--c-text-muted)/0.45)]',
+  'status-in_progress': 'text-accent bg-accent/10 shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.5)]',
+  'status-done': 'text-success bg-success/10 shadow-[inset_0_0_0_1px_rgb(var(--c-success)/0.45)]',
+  'priority-urgent': 'text-danger bg-danger/10 shadow-[inset_0_0_0_1px_rgb(var(--c-danger)/0.55)]',
+  'priority-high': 'text-warning bg-warning/10 shadow-[inset_0_0_0_1px_rgb(var(--c-warning)/0.5)]',
+  'priority-medium': 'text-orange bg-orange/10 shadow-[inset_0_0_0_1px_rgb(var(--c-orange)/0.45)]',
+  'priority-low': 'text-text-muted bg-text-muted/10 shadow-[inset_0_0_0_1px_rgb(var(--c-text-muted)/0.4)]',
 };
 
 /**
@@ -31,7 +31,7 @@ export function Badge({ children, variant = 'default', className }: BadgeProps) 
   return (
     <span
       className={clsx(
-        'inline-block rounded text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5',
+        'inline-block font-label text-[10px] font-semibold uppercase tracking-[0.18em] px-1.5 py-0.5',
         ownColours ? null : variantClass[variant],
         className,
       )}

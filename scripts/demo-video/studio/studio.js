@@ -8,8 +8,9 @@ const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const F = "'Segoe UI', system-ui, sans-serif";
 const M = "'Cascadia Mono', Consolas, monospace";
-const C = { bg0: '#060b17', bg1: '#0d1830', text: '#eef3ff', muted: '#9db0cf', dim: '#6f82a3', accent: '#5b9dff', warm: '#f5b947',
-  red: '#ef6a6a', green: '#5fd08a', card: '#0f1a30', card2: '#15213b', line: '#263757', user: '#1f3b6e' };
+// The dashboard's default theme (Shinobi, the green terminal HUD).
+const C = { bg0: '#010603', bg1: '#06140d', text: '#e4ffef', muted: '#8fbfa2', dim: '#5d8a70', accent: '#39ff88', warm: '#ffb020',
+  red: '#ff4d6d', green: '#b6ff3b', card: '#06140d', card2: '#0a1d13', line: '#1f5236', user: '#0d3b24' };
 
 let TXT = null; // built by buildText() from facts.json once it is loaded
 
@@ -36,6 +37,7 @@ function buildText(f) {
     query: f.query.hr,
     tried: de.neverRetry ? 'VEĆ POKUŠANO · NIKAD PONOVNO' : 'VEĆ POKUŠANO', meta: `${de.files[0]}${dep}  ·  podudaranje po smislu ${score.replace('.', ',')}`,
     reply: 'Neću to ponavljati. PDF ide u red poslova, kako kaže odluka projekta.',
+    s0: 'Danas: što agenti rade, projekt u fokusu i zadnja slijepa ulica.',
     s2: 'Svaki neuspjeli pokušaj ostaje zapisan: što, zašto i koje datoteke.',
     s3: 'Zadaci i odluke koje dijele sve sesije i svi vaši uređaji.',
     s4: 'Agent na kraju sesije predloži što je naučio. Sljedeća sesija to provjeri u kodu.',
@@ -57,6 +59,7 @@ function buildText(f) {
     query: f.query.en,
     tried: de.neverRetry ? 'ALREADY TRIED · NEVER RETRY' : 'ALREADY TRIED', meta: `${de.files[0]}${dep}  ·  match by meaning ${score}`,
     reply: 'Not repeating that. Rendering goes to the worker queue, as the project decided.',
+    s0: 'Today: what your agents are doing, the project in focus, the last dead end.',
     s2: 'Every failed approach stays on record: what, why, and which files.',
     s3: 'Tasks and decisions shared by every session and every device you use.',
     s4: 'At the end of a session the agent proposes what it learned. The next session checks it against the code.',
@@ -82,7 +85,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const lerpRect = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) });
 
 const IMG = {};
-const NAMES = ['dead-ends-tall', 'board', 'learned', 'plugins', 'app-the-system', 'phone-approval-pending', 'phone-approval-answered'];
+const NAMES = ['today', 'dead-ends-tall', 'board', 'learned', 'plugins', 'app-the-system', 'phone-approval-pending', 'phone-approval-answered'];
 window.__ready = fetch('facts.json').then(r => r.json()).then(f => { TXT = buildText(f); })
   .then(() => Promise.all(NAMES.map(n => new Promise((res, rej) => { const i = new Image(); i.onload = () => { IMG[n] = i; res(); }; i.onerror = rej; i.src = 'img/' + n + '.png'; }))))
   .then(() => document.fonts.ready).then(() => true);
@@ -101,9 +104,9 @@ function background(t) {
   const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, C.bg0); g.addColorStop(1, C.bg1);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const gx = W * (0.75 + 0.08 * Math.sin(t * 0.15)), gy = H * (0.2 + 0.05 * Math.cos(t * 0.12));
-  const rg = ctx.createRadialGradient(gx, gy, 0, gx, gy, 900); rg.addColorStop(0, 'rgba(91,157,255,0.16)'); rg.addColorStop(1, 'rgba(91,157,255,0)');
+  const rg = ctx.createRadialGradient(gx, gy, 0, gx, gy, 900); rg.addColorStop(0, 'rgba(57,255,136,0.14)'); rg.addColorStop(1, 'rgba(57,255,136,0)');
   ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(157,176,207,0.07)';
+  ctx.fillStyle = 'rgba(143,191,162,0.07)';
   for (let y = 30; y < H; y += 60) for (let x = 30 + ((y / 60) % 2) * 30; x < W; x += 60) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI * 2); ctx.fill(); }
 }
 
@@ -123,16 +126,16 @@ function windowFrame(img, view, path, hl, hlAlpha) {
   const { x, y, w, h } = WIN;
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 60; ctx.shadowOffsetY = 24;
-  ctx.fillStyle = '#0b1120'; rrect(x, y - 42, w, h + 42, 18); ctx.fill();
+  ctx.fillStyle = '#020a06'; rrect(x, y - 42, w, h + 42, 18); ctx.fill();
   ctx.restore();
   ctx.save(); rrect(x, y - 42, w, h + 42, 18); ctx.clip();
-  ctx.fillStyle = '#131c30'; ctx.fillRect(x, y - 42, w, 42);
+  ctx.fillStyle = '#0a1d13'; ctx.fillRect(x, y - 42, w, 42);
   ['#ef6a6a', '#f5b947', '#5fd08a'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 26 + i * 22, y - 21, 6.5, 0, Math.PI * 2); ctx.fill(); });
-  ctx.fillStyle = '#0b1120'; rrect(x + 110, y - 33, 560, 24, 12); ctx.fill();
+  ctx.fillStyle = '#020a06'; rrect(x + 110, y - 33, 560, 24, 12); ctx.fill();
   text('shinobi.example.com' + path, x + 126, y - 15, `400 17px ${F}`, C.dim);
   ctx.drawImage(img, view.x, view.y, view.w, view.h, x, y, w, h);
   ctx.restore();
-  ctx.save(); ctx.strokeStyle = 'rgba(157,176,207,0.18)'; ctx.lineWidth = 1.5; rrect(x, y - 42, w, h + 42, 18); ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.strokeStyle = 'rgba(57,255,136,0.22)'; ctx.lineWidth = 1.5; rrect(x, y - 42, w, h + 42, 18); ctx.stroke(); ctx.restore();
   if (hl && hlAlpha > 0) {
     const sx = w / view.w, sy = h / view.h;
     const r = { x: x + (hl.x - view.x) * sx, y: y + (hl.y - view.y) * sy, w: hl.w * sx, h: hl.h * sy };
@@ -146,7 +149,7 @@ function cursor(x, y, press) {
   if (press > 0) { ctx.save(); ctx.globalAlpha = (1 - press) * 0.7; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 14 + press * 46, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
   ctx.save(); ctx.translate(x, y); ctx.scale(1.5, 1.5);
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 22); ctx.lineTo(6, 17); ctx.lineTo(10, 26); ctx.lineTo(14, 24); ctx.lineTo(10, 15); ctx.lineTo(17, 15); ctx.closePath();
-  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#0b1120'; ctx.lineWidth = 1.6; ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 8; ctx.fill(); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#020a06'; ctx.lineWidth = 1.6; ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 8; ctx.fill(); ctx.stroke(); ctx.restore();
 }
 
 function typed(str, tl, start, dur) { const n = Math.round(str.length * clamp((tl - start) / dur)); return str.slice(0, n); }
@@ -159,18 +162,26 @@ function scene(dur, draw) { SCENES.push({ start: at, end: at + dur, draw }); at 
 // 0: intro
 scene(4.0, (tl) => {
   const a = eo(prog(tl, 0.1, 0.9));
-  ctx.save(); ctx.shadowColor = 'rgba(91,157,255,0.6)'; ctx.shadowBlur = 40;
+  ctx.save(); ctx.shadowColor = 'rgba(57,255,136,0.55)'; ctx.shadowBlur = 40;
   text('Shinobi', W / 2, 470 + (1 - a) * 30, `800 150px ${F}`, C.text, 'center', a); ctx.restore();
   text(TXT.intro1, W / 2, 590, `500 48px ${F}`, C.muted, 'center', eo(prog(tl, 0.8, 1.5)));
   text(TXT.intro2, W / 2, 660, `600 48px ${F}`, C.accent, 'center', eo(prog(tl, 1.5, 2.2)));
+});
+
+// 0b: Today, the start page
+scene(5.4, (tl) => {
+  caption(TXT.s0, tl);
+  const k = eio(prog(tl, 0.5, 4.8));
+  const view = lerpRect({ x: 0, y: 0, w: 1920, h: 1080 }, { x: 0, y: 90, w: 1700, h: 956 }, k);
+  windowFrame(IMG.today, view, '/', { x: 48, y: 505, w: 900, h: 400 }, eo(prog(tl, 3.4, 4.0)));
 });
 
 // 1: the agent about to repeat a failure
 scene(10.6, (tl) => {
   caption(TXT.s1, tl, TXT.s1sub);
   const x = 200, y = 260, w = 1520, h = 740;
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 50; ctx.fillStyle = '#0a1122'; rrect(x, y, w, h, 20); ctx.fill(); ctx.restore();
-  ctx.save(); ctx.strokeStyle = 'rgba(157,176,207,0.18)'; ctx.lineWidth = 1.5; rrect(x, y, w, h, 20); ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 50; ctx.fillStyle = '#03100a'; rrect(x, y, w, h, 20); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.strokeStyle = 'rgba(57,255,136,0.22)'; ctx.lineWidth = 1.5; rrect(x, y, w, h, 20); ctx.stroke(); ctx.restore();
   text('agent', x + 36, y + 48, `600 22px ${M}`, C.dim);
   ctx.font = `400 30px ${M}`;
   const q = typed(TXT.query, tl, 0.7, 2.3);
@@ -203,24 +214,24 @@ scene(10.6, (tl) => {
 scene(4.8, (tl) => {
   caption(TXT.s2, tl);
   const k = eio(prog(tl, 0.6, 3.4));
-  const view = lerpRect({ x: 0, y: 0, w: 1920, h: 1080 }, { x: 390, y: 700, w: 1540, h: 866 }, k);
-  windowFrame(IMG['dead-ends-tall'], view, '/projects/1/dead-ends', { x: 430, y: 1145, w: 1445, h: 125 }, eo(prog(tl, 3.2, 3.8)));
+  const view = lerpRect({ x: 0, y: 0, w: 1920, h: 1080 }, { x: 24, y: 820, w: 1700, h: 956 }, k);
+  windowFrame(IMG['dead-ends-tall'], view, '/projects/1/dead-ends', { x: 40, y: 1226, w: 1668, h: 122 }, eo(prog(tl, 3.2, 3.8)));
 });
 
 // 3: board
 scene(4.6, (tl) => {
   caption(TXT.s3, tl);
   const k = eio(prog(tl, 0.5, 3.4));
-  const view = lerpRect({ x: 0, y: 0, w: 1920, h: 1080 }, { x: 410, y: 380, w: 1480, h: 832 }, k);
-  windowFrame(IMG.board, view, '/projects/1', { x: 922, y: 552, w: 462, h: 520 }, eo(prog(tl, 3.1, 3.7)));
+  const view = lerpRect({ x: 0, y: 0, w: 1920, h: 1080 }, { x: 400, y: 270, w: 1440, h: 810 }, k);
+  windowFrame(IMG.board, view, '/projects/1', { x: 668, y: 655, w: 585, h: 330 }, eo(prog(tl, 3.1, 3.7)));
 });
 
 // 4: learned
 scene(5.2, (tl) => {
   caption(TXT.s4, tl);
   const k = eio(prog(tl, 0.6, 3.6));
-  const view = lerpRect({ x: 0, y: 0, w: 1920, h: 1080 }, { x: 400, y: 190, w: 1300, h: 731 }, k);
-  windowFrame(IMG.learned, view, '/learned', { x: 434, y: 268, w: 1148, h: 458 }, eo(prog(tl, 3.4, 4.0)));
+  const view = lerpRect({ x: 0, y: 0, w: 1920, h: 1080 }, { x: 0, y: 110, w: 1300, h: 731 }, k);
+  windowFrame(IMG.learned, view, '/learned', { x: 48, y: 332, w: 1152, h: 220 }, eo(prog(tl, 3.4, 4.0)));
 });
 
 // 5: approval on the phone
@@ -254,7 +265,7 @@ scene(10.8, (tl) => {
   caption(TXT.s6, tl);
   const cx = 120, cy = 240, cw = 840, ch = 760;
   ctx.save(); ctx.globalAlpha *= eo(prog(tl, 0.2, 0.7));
-  ctx.fillStyle = '#0a1122'; rrect(cx, cy, cw, ch, 20); ctx.fill(); ctx.strokeStyle = 'rgba(157,176,207,0.18)'; ctx.lineWidth = 1.5; rrect(cx, cy, cw, ch, 20); ctx.stroke();
+  ctx.fillStyle = '#03100a'; rrect(cx, cy, cw, ch, 20); ctx.fill(); ctx.strokeStyle = 'rgba(57,255,136,0.22)'; ctx.lineWidth = 1.5; rrect(cx, cy, cw, ch, 20); ctx.stroke();
   text('Claude', cx + 32, cy + 50, `700 26px ${F}`, C.text); text('· Shinobi', cx + 128, cy + 50, `400 26px ${F}`, C.dim);
   ctx.restore();
   let y = cy + 100;
@@ -279,8 +290,8 @@ scene(10.8, (tl) => {
   // the plugin page and the tools
   const wx = 1000, wy = 282, ww = 800, wh = 450;
   ctx.save(); ctx.globalAlpha *= eo(prog(tl, 0.4, 1.0));
-  ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 50; ctx.fillStyle = '#0b1120'; rrect(wx, wy - 36, ww, wh + 36, 16); ctx.fill(); ctx.shadowBlur = 0;
-  ctx.save(); rrect(wx, wy - 36, ww, wh + 36, 16); ctx.clip(); ctx.fillStyle = '#131c30'; ctx.fillRect(wx, wy - 36, ww, 36);
+  ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 50; ctx.fillStyle = '#020a06'; rrect(wx, wy - 36, ww, wh + 36, 16); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.save(); rrect(wx, wy - 36, ww, wh + 36, 16); ctx.clip(); ctx.fillStyle = '#0a1d13'; ctx.fillRect(wx, wy - 36, ww, 36);
   ['#ef6a6a', '#f5b947', '#5fd08a'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(wx + 22 + i * 19, wy - 18, 5.5, 0, Math.PI * 2); ctx.fill(); });
   const k = eio(prog(tl, 0.5, 9)); const v = lerpRect({ x: 0, y: 0, w: 1920, h: 1080 }, { x: 160, y: 0, w: 1760, h: 990 }, k);
   ctx.drawImage(IMG['app-the-system'], v.x, v.y, v.w, v.h, wx, wy, ww, wh); ctx.restore(); ctx.restore();
@@ -300,9 +311,9 @@ scene(10.8, (tl) => {
 scene(5.0, (tl) => {
   caption(TXT.s7, tl);
   const k = eio(prog(tl, 0.5, 2.8));
-  const view = lerpRect({ x: 0, y: 0, w: 1920, h: 1080 }, { x: 430, y: 160, w: 1420, h: 799 }, k);
-  const map = windowFrame(IMG.plugins, view, '/plugins', { x: 466, y: 299, w: 1278, h: 262 }, eo(prog(tl, 2.6, 3.1)));
-  const target = map(540, 517); const m = eio(prog(tl, 2.9, 4.1));
+  const view = lerpRect({ x: 0, y: 0, w: 1920, h: 1080 }, { x: 0, y: 140, w: 1420, h: 799 }, k);
+  const map = windowFrame(IMG.plugins, view, '/plugins', { x: 78, y: 362, w: 1284, h: 262 }, eo(prog(tl, 2.6, 3.1)));
+  const target = map(172, 579); const m = eio(prog(tl, 2.9, 4.1));
   if (tl > 2.8) cursor(lerp(target.x + 380, target.x, m), lerp(target.y + 240, target.y, m), 0);
 });
 
@@ -324,10 +335,10 @@ scene(5.2, (tl) => {
 // 9: outro
 scene(5.0, (tl) => {
   const a = eo(prog(tl, 0.1, 0.8));
-  ctx.save(); ctx.shadowColor = 'rgba(91,157,255,0.6)'; ctx.shadowBlur = 40; text('Shinobi', W / 2, 400, `800 130px ${F}`, C.text, 'center', a); ctx.restore();
+  ctx.save(); ctx.shadowColor = 'rgba(57,255,136,0.55)'; ctx.shadowBlur = 40; text('Shinobi', W / 2, 400, `800 130px ${F}`, C.text, 'center', a); ctx.restore();
   text(TXT.out1, W / 2, 490, `500 38px ${F}`, C.muted, 'center', eo(prog(tl, 0.6, 1.2)));
   const b = eo(prog(tl, 1.1, 1.7));
-  ctx.save(); ctx.globalAlpha *= b; ctx.fillStyle = '#0a1122'; rrect(W / 2 - 470, 560, 940, 92, 16); ctx.fill(); ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; rrect(W / 2 - 470, 560, 940, 92, 16); ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.globalAlpha *= b; ctx.fillStyle = '#03100a'; rrect(W / 2 - 470, 560, 940, 92, 16); ctx.fill(); ctx.strokeStyle = C.line; ctx.lineWidth = 1.5; rrect(W / 2 - 470, 560, 940, 92, 16); ctx.stroke(); ctx.restore();
   text('npm install -g @shinobiapps/shinobi', W / 2, 620, `500 36px ${M}`, C.green, 'center', b);
   text(TXT.url, W / 2, 760, `700 46px ${F}`, C.accent, 'center', eo(prog(tl, 1.6, 2.2)));
 });

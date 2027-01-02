@@ -185,10 +185,12 @@ replaces the database. See
 
 ## Plugins
 
-A plugin is one ES module file in the plugins directory that exports
+A plugin is one ES module file in the plugins directory (or, for the few
+that ship with Shinobi, in `bundled-plugins/`) that exports
 `default` (or `register`), a function receiving `(registry, api)`. Through
 `registry` it registers tools (named `plugin_*`), dashboard pages (described
-as data, drawn by the dashboard), schedules, notifications and morning-brief
-sections, and keeps its own state. `api` reads Shinobi's own data and cannot
+as data, drawn by the dashboard), schedules, notifications, morning-brief
+sections and dashboard themes (sixteen colours, checked for contrast), and
+keeps its own state. `api` reads Shinobi's own data and cannot
 change it. The plugin runs in the Shinobi process without isolation. See
 [plugin-development.md](plugin-development.md).

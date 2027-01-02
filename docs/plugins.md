@@ -16,6 +16,41 @@ somewhere else. Every `.js` and `.mjs` file in that directory is a plugin;
 subdirectories and other files are ignored. Nothing is loaded from the
 project an MCP client starts Shinobi in.
 
+A few plugins come with Shinobi itself (`bundled-plugins/` in the package)
+and are on from the start: today the [Themes plugin](#the-themes-plugin).
+They are updated with Shinobi, cannot be removed from the Plugins page, and
+can be switched off in **Settings & modules → Modules** like any other. A
+file in the plugins directory with the name of a bundled plugin is not
+loaded; the Plugins page says so.
+
+## The Themes plugin
+
+The dashboard's colours come from a theme, and the Themes plugin (**Themes** in
+the dock) is where you choose one:
+
+- **Ready themes**, always there: **Shinobi** (green terminal HUD, the
+  default), **Aurora** (cyan and violet) and **Hologram** (glowing blue).
+  Press **Use …** next to one.
+- **Themes Claude makes for you.** Ask in any chat with Shinobi connected:
+
+  > Make me a Shinobi theme: deep ocean blue with coral accents.
+
+  Claude designs the sixteen colours, saves the theme and switches the
+  dashboard to it (tools `plugin_themes_save`, `plugin_themes_use`). Shinobi
+  checks every theme before it is offered: it must be dark, and text must
+  stay readable on its backgrounds, so a theme cannot leave the dashboard
+  unreadable. Ask Claude to change or delete one the same way; the ready
+  themes cannot be changed or deleted.
+- **The wish box.** Not in a chat? Write what you want under **Describe a
+  theme you want** on the Themes page. The wish shows in the morning brief
+  and on the Today screen until it is made, and Claude makes it the next time
+  you talk to it (say "make my theme wish").
+
+Other plugins can offer themes too ([plugin-development.md](plugin-development.md#dashboard-themes-registryregisterthemes));
+they are listed on the same page. The choice is kept in Shinobi's database,
+so every device shows the same theme. With the Themes plugin switched off,
+the dashboard keeps its built-in Shinobi colours.
+
 ## When they are loaded
 
 Plugins are loaded once, when a process that serves MCP tools starts:
@@ -82,7 +117,8 @@ Dashboard → **Plugins** → **Plugins on this server**:
 - **Install from URL**: paste a link to one `.mjs` or `.js` file.
 - **Check for updates / Update / Remove** for each installed file. An update
   is shown with both versions, for example `1.0.0 → 1.1.0`. Removing a file
-  keeps the data the plugin stored.
+  keeps the data the plugin stored. A plugin bundled with Shinobi cannot be
+  removed; switch it off instead.
 - **Restart now**: appears after a change. In Docker, Shinobi exits and the
   container's restart policy starts it again with the plugins loaded.
   Elsewhere, restart it yourself (or set `SHINOBI_SUPERVISED=1` if your
@@ -135,12 +171,13 @@ catalog is a list of addresses, not an endorsement.
   saved value applies to the plugin's next call, without a restart. A
   secret is never shown again once saved. Removing the plugin deletes its
   settings; its data (plugin state) is kept.
-- **Settings & modules** → **Modules**: the arrows next to a plugin set the
-  order of the apps in the sidebar (Development stays first; a plugin you
-  have not placed follows the placed ones, in the order it asks for). Each
-  loaded plugin is a module you
+- **Settings & modules** → **Modules**: the apps come in the order their
+  plugins were installed (Development stays first; a plugin installed later
+  comes last). The arrows next to a plugin set your own order, which stays
+  until you change it; it also orders the plugin sections of the morning
+  brief. Each loaded plugin is a module you
   can switch off. Its tools then leave the tool list, its pages leave the
-  sidebar, its schedules stop and its notifications are not sent. Its data
+  dock, its schedules stop and its notifications are not sent. Its data
   is kept.
 - In an MCP client, a plugin's tools appear as `plugin_*`.
 
@@ -166,7 +203,7 @@ export default function register(registry, api) {
 ```
 
 Tool names must start with `plugin_`. The full interface (`registry.state`,
-pages, schedules, notifications, the morning brief) is in
+pages, schedules, notifications, the morning brief, themes) is in
 [plugin-development.md](plugin-development.md).
 
 ## Sharing a plugin
@@ -191,7 +228,10 @@ Used by the dashboard, behind the same authentication:
 | POST | `/api/plugins/install-url` | `{ "url": "https://…" }` | Download and install one file; `400` with the reason when it is refused |
 | GET | `/api/plugins/updates` | | For each installed file: is there an update, installed and available version |
 | POST | `/api/plugins/update` | `{ "file": "name.mjs" }` | Download the file again from its address |
-| DELETE | `/api/plugins/files/:file` | | Remove a file |
+| DELETE | `/api/plugins/files/:file` | | Remove a file; `400` for a plugin bundled with Shinobi |
 | POST | `/api/system/restart` | | Exit so the supervisor restarts the server (Docker, or `SHINOBI_SUPERVISED=1`) |
 | GET | `/api/modules` | | Modules and whether each is on |
 | POST | `/api/modules/toggle` | `{ "id": "…", "enabled": false }` | Switch a module on or off |
+| GET | `/api/themes` | | `{ selected, themes: [{ id, name, description?, plugin, tokens }] }`: every theme the switched-on plugins offer, and the one the dashboard shows |
+| PUT | `/api/themes/selected` | `{ "id": "aurora" }` | Choose the dashboard's theme; `400` when no plugin offers that id |
+| GET | `/api/today/tiles` | | `{ tiles: [{ plugin, module, page, icon, lines }] }`: what each plugin's morning brief sections say now, in module order |

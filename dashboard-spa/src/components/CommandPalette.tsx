@@ -200,7 +200,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         aria-modal="true"
         aria-label="Search"
         tabIndex={-1}
-        className="relative w-full max-w-2xl bg-panel border border-border rounded-lg shadow-2xl overflow-hidden focus:outline-none"
+        className="hud relative w-full max-w-2xl shadow-2xl focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 px-4 py-3 border-b border-border">

@@ -19,6 +19,8 @@ import {
   moduleOfTool,
   setModuleEnabled,
   setModuleOrder,
+  ensureModulePositions,
+  forgetModule,
 } from './modules.js';
 
 let tmp: string;
@@ -52,6 +54,7 @@ describe('modules', () => {
     expect(moduleDisplayName('user/shinobi-plugin-music')).toBe('Music');
     expect(moduleDisplayName('@shinobi/plugin-fitness')).toBe('Fitness');
     expect(moduleDisplayName('user/shinobi-plugin-smart-home')).toBe('Smart Home');
+    expect(moduleDisplayName('bundled/shinobi-plugin-themes')).toBe('Themes');
     expect(moduleOfTool('plugin_music_play')).toBe('user/shinobi-plugin-music');
     expect(moduleOfTool('list_projects')).toBe(DEVELOPMENT);
   });
@@ -113,15 +116,19 @@ describe('the owner orders the apps', () => {
   const REMEMBER = 'user/shinobi-plugin-remember';
   const sidebar = () => listPluginPages().map((p) => p.id);
 
-  it('the sidebar and the module list follow the owner\'s order; an unplaced app comes after; on/off is kept', () => {
+  it('the apps come in the order the plugins were installed, then in the owner\'s order; on/off is kept', () => {
     plugin(ADGUARD);
-    registerPluginPage(ADGUARD, { id: 'adguard', title: 'AdGuard', order: 20, render: () => [] });
+    registerPluginPage(ADGUARD, { id: 'adguard', title: 'AdGuard', render: () => [] });
     plugin(REMEMBER);
-    registerPluginPage(REMEMBER, { id: 'remember', title: 'Remember', order: 15, render: () => [] });
-    expect(sidebar()).toEqual(['remember', 'adguard', 'music']); // as the plugins ask
-    // With nothing placed, the module list is in the sidebar's order and under the sidebar's names.
-    expect(listModules(1).map((m) => m.id)).toEqual([DEVELOPMENT, REMEMBER, ADGUARD, MUSIC]);
-    expect(listModules(1).map((m) => m.name)).toEqual(['Development', 'Remember', 'AdGuard', 'Music']);
+    registerPluginPage(REMEMBER, { id: 'remember', title: 'Remember', render: () => [] });
+    // Installed Remember first, then Music, then AdGuard: that is the order, whatever a plugin might want.
+    ensureModulePositions([REMEMBER, MUSIC, ADGUARD]);
+    expect(sidebar()).toEqual(['remember', 'music', 'adguard']);
+    expect(listModules(1).map((m) => m.id)).toEqual([DEVELOPMENT, REMEMBER, MUSIC, ADGUARD]);
+    expect(listModules(1).map((m) => m.name)).toEqual(['Development', 'Remember', 'Music', 'AdGuard']);
+    // Loading again gives no one a new place.
+    ensureModulePositions([ADGUARD, MUSIC, REMEMBER]);
+    expect(sidebar()).toEqual(['remember', 'music', 'adguard']);
 
     setModuleEnabled(ADGUARD, false);
     setModuleOrder([MUSIC, ADGUARD, REMEMBER]);
@@ -130,24 +137,35 @@ describe('the owner orders the apps', () => {
     expect(sidebar()).toEqual(['music', 'adguard', 'remember']);
     expect(listModules(1).map((m) => m.id)).toEqual([DEVELOPMENT, MUSIC, ADGUARD, REMEMBER]);
 
-    setModuleOrder([ADGUARD]); // the others lose their place and follow, as their plugins ask
-    expect(sidebar()).toEqual(['adguard', 'remember', 'music']);
-    expect(listModules(1).map((m) => m.id)).toEqual([DEVELOPMENT, ADGUARD, REMEMBER, MUSIC]);
+    // A plugin installed later comes last; removed and installed again, it comes last too and is on.
+    const LATER = 'user/shinobi-plugin-later';
+    plugin(LATER);
+    registerPluginPage(LATER, { id: 'later', title: 'Later', render: () => [] });
+    ensureModulePositions([REMEMBER, MUSIC, ADGUARD, LATER]);
+    expect(sidebar()).toEqual(['music', 'adguard', 'remember', 'later']);
+    setModuleOrder([LATER, MUSIC, ADGUARD, REMEMBER]);
+    setModuleEnabled(LATER, false);
+    forgetModule(LATER);
+    expect(isModuleEnabled(LATER)).toBe(true);
+    ensureModulePositions([REMEMBER, MUSIC, ADGUARD, LATER]);
+    expect(sidebar()).toEqual(['music', 'adguard', 'remember', 'later']);
+    setModuleOrder([MUSIC, ADGUARD, REMEMBER, LATER]);
   });
 
   it('dashboard API sets the order and refuses what is not a plugin module, or one twice', async () => {
     const app = buildApp({ enabled: false, token: null });
     const post = (body: unknown) =>
       app.fetch(new Request('http://localhost/api/modules/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
-    const ok = await post({ ids: [REMEMBER, MUSIC, ADGUARD] });
+    const LATER = 'user/shinobi-plugin-later';
+    const ok = await post({ ids: [REMEMBER, MUSIC, LATER, ADGUARD] });
     expect(ok.status).toBe(200);
-    expect(((await ok.json()) as { modules: { id: string }[] }).modules.map((m) => m.id)).toEqual([DEVELOPMENT, REMEMBER, MUSIC, ADGUARD]);
+    expect(((await ok.json()) as { modules: { id: string }[] }).modules.map((m) => m.id)).toEqual([DEVELOPMENT, REMEMBER, MUSIC, LATER, ADGUARD]);
     const pages = (await (await app.fetch(new Request('http://localhost/api/plugin-pages'))).json()) as { pages: { id: string }[] };
-    expect(pages.pages.map((p) => p.id)).toEqual(['remember', 'music', 'adguard']);
+    expect(pages.pages.map((p) => p.id)).toEqual(['remember', 'music', 'later', 'adguard']);
 
     for (const bad of [{ ids: [DEVELOPMENT] }, { ids: ['user/nope'] }, { ids: [MUSIC, MUSIC] }, { ids: MUSIC }, { ids: [1] }, {}]) {
       expect((await post(bad)).status, JSON.stringify(bad)).toBe(400);
     }
-    expect(sidebar()).toEqual(['remember', 'music', 'adguard']); // a refused order changes nothing
+    expect(sidebar()).toEqual(['remember', 'music', 'later', 'adguard']); // a refused order changes nothing
   });
 });

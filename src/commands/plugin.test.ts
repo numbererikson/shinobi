@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,6 +8,8 @@ import { resetPluginPages } from '../services/plugins/pages.js';
 import { resetPluginSchedules } from '../services/plugins/schedules.js';
 import { resetPluginSettings } from '../services/plugins/settings.js';
 import { resetPluginState } from '../services/plugins/state.js';
+import { bundledPluginsDir } from '../services/plugins/discovery.js';
+import { resetThemeProviders } from '../services/plugins/themes.js';
 import { parsePluginCheck, pluginCheck, type CheckStep } from './plugin.js';
 
 let dir: string;
@@ -31,6 +33,7 @@ beforeEach(() => {
   resetPluginSchedules();
   resetPluginSettings();
   resetBriefSections();
+  resetThemeProviders();
 });
 
 async function check(name: string, code: string, steps: CheckStep[] = []): Promise<{ ok: boolean; text: string }> {
@@ -109,6 +112,47 @@ describe('plugin check', () => {
     expect(token).toBeNull();
     expect(db).toContain('shinobi-plugin-check-');
     expect(existsSync(db)).toBe(false); // nothing is left behind
+  });
+});
+
+describe('plugin check with themes', () => {
+  const tokens = JSON.stringify({
+    bg: '#010603', panel: '#06140d', 'panel-2': '#0a1d13', border: '#143524', 'border-2': '#1f5236', text: '#e4ffef',
+    'text-muted': '#8fbfa2', 'text-subtle': '#8fbfa2', 'text-dim': '#3f6a52', accent: '#39ff88', 'accent-2': '#00d8a8',
+    'accent-3': '#14e6c0', success: '#b6ff3b', warning: '#ffb020', danger: '#ff4d6d', orange: '#ff9a5c',
+  });
+
+  it('lists the themes a plugin offers and names what the host would leave out', async () => {
+    const { ok, text } = await check(
+      'paint',
+      plugin(`registry.registerThemes(() => [
+        { id: 'forest', name: 'Forest', description: 'Deep green', tokens: ${tokens} },
+        { id: 'paper', name: 'Paper', tokens: { ...${tokens}, bg: '#ffffff' } },
+        { id: 'forest', name: 'Forest again', tokens: ${tokens} },
+      ]);`),
+    );
+    expect(text).toContain('Themes (3)');
+    expect(text).toContain('forest: Forest (Deep green)');
+    expect(text).toContain("theme 2: theme 'paper': bg #ffffff is lighter than text #e4ffef");
+    expect(text).toContain("theme 3: theme 'forest' is offered twice");
+    expect(ok).toBe(false);
+  });
+
+  it('checks only the file it is given, the bundled Themes plugin included when that is the file', async () => {
+    const good = await check('quiet', plugin(tool('plugin_quiet_x')));
+    expect(good.text).not.toContain('plugin_themes_');
+    expect(good.text).not.toContain('/apps/themes');
+    const file = join(dir, 'shinobi-plugin-themes.mjs');
+    copyFileSync(join(bundledPluginsDir(), 'shinobi-plugin-themes.mjs'), file);
+    const lines: string[] = [];
+    const ok = await pluginCheck(file, [{ call: 'plugin_themes_use', args: { id: 'aurora' } }], (t) => void lines.push(t));
+    const text = lines.join('\n');
+    expect(text).toContain('shinobi-plugin-themes.mjs loads.');
+    expect(text).toContain('Themes (3)');
+    expect(text).toContain('aurora: Aurora (Cyan and violet on deep night blue)');
+    expect(text).toContain('/apps/themes "Themes"');
+    expect(text).toContain('No problems found.');
+    expect(ok).toBe(true);
   });
 });
 

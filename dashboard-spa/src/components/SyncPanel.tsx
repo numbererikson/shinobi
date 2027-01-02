@@ -45,7 +45,7 @@ export function SyncPanel() {
   const sync = status?.configured ? status.sync : null;
 
   return (
-    <div className="bg-panel border border-border rounded-md p-3 mt-4">
+    <div className="hud p-3 mt-4">
       <div className="text-[11px] uppercase tracking-wider text-text-muted mb-2">Sync</div>
       <div className="space-y-1 text-xs font-mono">
         {sync ? (

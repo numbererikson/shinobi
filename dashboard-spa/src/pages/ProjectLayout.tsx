@@ -99,8 +99,9 @@ export function ProjectLayout() {
 
   return (
     <div>
-      <header className="border-b border-border pb-3 mb-4">
-        <h1 className="text-2xl text-text break-words">{project.title}</h1>
+      <header className="pb-3 mb-2">
+        <p className="font-mono text-xs text-accent mb-1">&gt; projects / {project.id}</p>
+        <h1 className="hud-glow-text w-fit max-w-full text-3xl sm:text-4xl leading-tight break-words pb-1">{project.title}</h1>
         <div className="mt-2 text-xs text-text-muted flex items-center gap-2 flex-wrap">
           <WorkspaceBadge workspace={project.workspace} />
           <span>·</span>

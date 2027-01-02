@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deletePluginSettings } from '../../models/plugin_settings.js';
-import { pluginNameOf, userPluginsDir } from './discovery.js';
+import { bundledPluginFileFor, pluginNameOf, userPluginsDir, type PluginSource } from './discovery.js';
 import { declaredSettings, missingSettings } from './settings.js';
+import { forgetModule } from '../modules.js';
 import { listLoadedPlugins } from './state.js';
 
 /**
@@ -97,6 +98,22 @@ function readManifest(): Record<string, SourceEntry> {
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, SourceEntry>) : {};
   } catch {
     return {};
+  }
+}
+
+/**
+ * When a plugin file was installed (ms): the time the dashboard recorded, else
+ * the file's own. A bundled plugin counts as installed before any of the
+ * owner's, so on a new server it comes first among the apps.
+ */
+export function installedAtOf(file: string, source: PluginSource = 'user'): number {
+  if (source === 'bundled') return 0;
+  const recorded = Date.parse(readManifest()[file]?.installed_at ?? '');
+  if (Number.isFinite(recorded)) return recorded;
+  try {
+    return statSync(join(userPluginsDir(), file)).mtimeMs;
+  } catch {
+    return Number.MAX_SAFE_INTEGER;
   }
 }
 
@@ -280,6 +297,7 @@ export async function fetchCatalog(url = catalogUrl()): Promise<CatalogEntry[]> 
 export async function installFromUrl(rawUrl: string): Promise<PluginFile> {
   const u = checkPluginUrl(rawUrl);
   const file = fileNameFromUrl(u);
+  refuseBundledName(file);
   const offered = await catalogRecordFor(u.toString());
   const { code, sha256 } = await download(u);
   if (offered?.sha256 && offered.sha256 !== sha256) {
@@ -291,7 +309,14 @@ export async function installFromUrl(rawUrl: string): Promise<PluginFile> {
   return writePlugin(file, code, { url: u.toString(), sha256, installed_at: new Date().toISOString(), version: offered?.version ?? null });
 }
 
+/** A plugin bundled with Shinobi has this name: a file of the owner's under it would never load. */
+function refuseBundledName(file: string): void {
+  const bundled = bundledPluginFileFor(file);
+  if (bundled) throw new Error(`${file} has the name of a plugin bundled with Shinobi (${bundled}): it would not be loaded. Nothing was installed.`);
+}
+
 function writePlugin(file: string, code: string, source: SourceEntry): PluginFile {
+  refuseBundledName(file);
   const dir = userPluginsDir();
   mkdirSync(dir, { recursive: true });
   const target = join(dir, file);
@@ -332,18 +357,28 @@ export async function updatePluginFile(file: string): Promise<PluginFile> {
   return installFromUrl(entry.url);
 }
 
+/**
+ * Remove a file from the plugins directory. A plugin bundled with Shinobi is
+ * part of Shinobi and is not removed (switch it off in Settings → Modules); a
+ * file of the owner's with the same name, which is never loaded, can be.
+ */
 export function removePluginFile(file: string): boolean {
   checkFileName(file);
   const target = join(userPluginsDir(), file);
   const existed = existsSync(target);
+  if (!existed && bundledPluginFileFor(file)) {
+    throw new Error(`${file} is bundled with Shinobi and cannot be removed; switch it off in Settings → Modules instead`);
+  }
   rmSync(target, { force: true });
   const m = readManifest();
   if (m[file]) {
     delete m[file];
     writeManifest(m);
   }
-  // Its settings (an address, a password) are the plugin's: they go with it.
+  // Its settings (an address, a password) are the plugin's: they go with it,
+  // and so does its place among the apps: installed again, it comes last.
   deletePluginSettings(pluginNameOf(file));
+  forgetModule(pluginNameOf(file));
   if (existed) removedSinceStart = true;
   return existed;
 }

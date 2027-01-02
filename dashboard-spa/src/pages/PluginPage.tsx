@@ -9,6 +9,7 @@ import { PluginIcon } from '../components/PluginIcon';
 import { PluginChart } from '../components/PluginChart';
 import { NotFound } from './NotFound';
 import { showToast } from '../lib/toast';
+import { notifyThemeChanged } from '../lib/theme';
 import {
   ApiError,
   errorMessage,
@@ -110,6 +111,8 @@ export function PluginPage() {
     setBusy(key);
     try {
       const r = await runPluginPageAction(pageId, button.tool, button.args);
+      // A button may have switched the theme (the Themes app): reloading it is one small request.
+      if (r.ok) notifyThemeChanged();
       if (r.page && openPageId.current === pageId) {
         // The action's own answer is newer than any refresh still in flight.
         requestSeq.current++;
@@ -147,12 +150,18 @@ export function PluginPage() {
   }
 
   return (
-    <div className={clsx('min-h-full', page.theme === 'hologram' && 'page-theme-hologram')}>
-      <div className="p-4 sm:p-6 max-w-4xl">
-        <div className="flex items-center gap-3 mb-4">
-          <PluginIcon name={page.icon} className="w-5 h-5 text-accent" />
-          <h1 className="plugin-title text-xl font-semibold flex-1">{page.title}</h1>
-          <span className="text-[11px] text-text-muted hidden sm:inline">{page.plugin}</span>
+    <div className="min-h-full">
+      <div className="max-w-5xl">
+        <div className="flex items-center gap-4 mb-6">
+          <span className="hud-hex grid place-items-center w-14 h-16 shrink-0 text-bg bg-gradient-to-br from-text via-accent to-accent-2 drop-shadow-[0_0_14px_rgb(var(--c-accent)/0.7)]" aria-hidden="true">
+            <PluginIcon name={page.icon} className="w-6 h-6" />
+          </span>
+          <div className="flex-1 min-w-0">
+            <p className="font-mono text-xs text-accent truncate">
+              &gt; apps / {page.id} <span className="text-text-muted">· {page.plugin}</span>
+            </p>
+            <h1 className="hud-glow-text w-fit max-w-full text-3xl sm:text-4xl leading-tight truncate pb-1">{page.title}</h1>
+          </div>
           <Button variant="ghost" size="sm" onClick={() => void load()} title="Refresh" aria-label="Refresh">
             <RefreshCw className="w-3.5 h-3.5" />
           </Button>

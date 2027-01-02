@@ -29,9 +29,6 @@ export type PluginBlock =
 
 export type FigureSize = 'sm' | 'md' | 'lg';
 
-/** Named colour presets a page may opt into. Plugins pick one; they never ship CSS. */
-export type PageTheme = 'default' | 'hologram';
-
 export type FormFieldKind = 'text' | 'textarea' | 'number' | 'select' | 'slider' | 'toggle';
 
 export interface FormField {
@@ -72,12 +69,8 @@ export interface PluginPageDef {
   /** URL-safe, unique across plugins: /apps/<id>. */
   id: string;
   title: string;
-  /** Icon hint from a small fixed set (music, shield, dumbbell, home, chart, list, package). */
+  /** Icon hint from a small fixed set (music, shield, dumbbell, swords, home, chart, list, package, palette). */
   icon?: string;
-  /** Optional sort key for the sidebar (lower first). */
-  order?: number;
-  /** Optional colour preset for this page only (default | hologram). */
-  theme?: PageTheme;
   render: () => unknown[] | PluginPageRender | Promise<unknown[] | PluginPageRender>;
 }
 
@@ -89,7 +82,6 @@ export interface PluginPageSummary {
 }
 
 export interface RenderedPluginPage extends PluginPageSummary {
-  theme: PageTheme;
   blocks: PluginBlock[];
   refreshSeconds: number | null;
   /** Blocks the plugin returned that the dashboard cannot draw. */
@@ -98,8 +90,7 @@ export interface RenderedPluginPage extends PluginPageSummary {
 }
 
 const PAGE_ID = /^[a-z][a-z0-9-]{0,39}$/;
-const ICONS = new Set(['music', 'shield', 'dumbbell', 'swords', 'home', 'chart', 'list', 'package']);
-const THEMES = new Set<PageTheme>(['default', 'hologram']);
+const ICONS = new Set(['music', 'shield', 'dumbbell', 'swords', 'home', 'chart', 'list', 'package', 'palette']);
 const FIGURE_SIZES = new Set<FigureSize>(['sm', 'md', 'lg']);
 const FIELD_KINDS = new Set<FormFieldKind>(['text', 'textarea', 'number', 'select', 'slider', 'toggle']);
 const MAX_SVG = 100_000;
@@ -173,42 +164,28 @@ function summary(p: RegisteredPage): PluginPageSummary {
   };
 }
 
-/** The first page of a plugin, in the order it asks for; null when it has none. */
-function firstPageOf(pluginName: string): RegisteredPage | null {
-  let first: RegisteredPage | null = null;
-  for (const page of pages.values()) {
-    if (page.plugin !== pluginName) continue;
-    if (!first || (page.def.order ?? 100) < (first.def.order ?? 100)) first = page;
-  }
-  return first;
-}
-
-/** The order a plugin asks for: the lowest `order` of its pages; a plugin without a page comes last. */
-export function pageOrderOf(pluginName: string): number {
-  const first = firstPageOf(pluginName);
-  return first ? (first.def.order ?? 100) : Number.MAX_SAFE_INTEGER;
-}
-
-/** The name the sidebar shows for a plugin: the title of its first page; null when it has none. */
+/** The name the dock shows for a plugin: the title of the first page it registered; null when it has none. */
 export function pageTitleOf(pluginName: string): string | null {
-  return firstPageOf(pluginName)?.def.title ?? null;
+  for (const page of pages.values()) if (page.plugin === pluginName) return page.def.title;
+  return null;
+}
+
+/** The first page a plugin registered (its id and icon, e.g. for a link to it); null when it has none. */
+export function firstPageOf(pluginName: string): PluginPageSummary | null {
+  for (const page of pages.values()) if (page.plugin === pluginName) return summary(page);
+  return null;
 }
 
 /**
- * The sidebar's apps: in the owner's order of their modules (Settings →
- * Modules), then the order the plugin asks for, then by title. listModules()
- * sorts the modules by the same rule, so both lists agree.
+ * The dock's apps, in the places of their modules (install order, or the
+ * owner's order from Settings → Modules); a plugin's own pages in the order it
+ * registered them. listModules() uses the same places, so both lists agree.
  */
 export function listPluginPages(): PluginPageSummary[] {
   const positions = modulePositions();
   return [...pages.values()]
     .filter((p) => isModuleEnabled(p.plugin))
-    .sort(
-      (a, b) =>
-        placeOf(positions, a.plugin) - placeOf(positions, b.plugin) ||
-        (a.def.order ?? 100) - (b.def.order ?? 100) ||
-        a.def.title.localeCompare(b.def.title),
-    )
+    .sort((a, b) => placeOf(positions, a.plugin) - placeOf(positions, b.plugin))
     .map(summary);
 }
 
@@ -531,8 +508,8 @@ function ownsTool(plugin: string, tool: string): boolean {
 export async function renderPluginPage(id: string): Promise<RenderedPluginPage | null> {
   const page = pages.get(id);
   if (!page || !isModuleEnabled(page.plugin)) return null;
-  const theme: PageTheme = page.def.theme && THEMES.has(page.def.theme) ? page.def.theme : 'default';
-  const base = { ...summary(page), theme };
+  // A `theme` an older plugin still passes is ignored: the dashboard has one theme (themes.ts).
+  const base = summary(page);
   try {
     const result = await withTimeout(Promise.resolve().then(() => page.def.render()), RENDER_TIMEOUT_MS, `page '${id}'`);
     const rawBlocks = Array.isArray(result) ? result : (result as PluginPageRender | null)?.blocks;

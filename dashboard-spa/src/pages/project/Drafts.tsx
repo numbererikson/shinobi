@@ -49,7 +49,7 @@ export function Drafts() {
   if (!drafts) return <Loading />;
 
   const stat = (label: string, value: number, colorClass: string) => (
-    <div className="bg-panel border border-border rounded p-3">
+    <div className="hud p-3">
       <div className="text-[11px] uppercase tracking-wider text-text-muted">{label}</div>
       <div className={`text-2xl mt-1 ${colorClass}`}>{value}</div>
     </div>

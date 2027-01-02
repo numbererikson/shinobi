@@ -151,8 +151,8 @@ These are properties of the tool, not vulnerabilities:
 - **A plugin runs with full access.** A plugin is JavaScript loaded into the
   Shinobi process: it can use the database, the file system, the network and
   the environment of that process. Plugins are loaded from one directory
-  (`SHINOBI_PLUGINS_DIR`), never from the directory a client starts the
-  server in. Installing one from the dashboard needs the dashboard token and
+  (`SHINOBI_PLUGINS_DIR`) and from `bundled-plugins/` inside the Shinobi
+  package, never from the directory a client starts the server in. Installing one from the dashboard needs the dashboard token and
   an `https://` address, also on every redirect. A catalog can name the
   SHA-256 of each file; a file from a catalog address is then installed only
   when it has exactly that hash. This ties what runs to what the catalog

@@ -1,30 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { clsx } from 'clsx';
-import { Menu, X } from 'lucide-react';
-import { Sidebar } from './Sidebar';
+import { TopBar } from './TopBar';
+import { Dock } from './Dock';
 import { CommandPalette } from './CommandPalette';
 import { PushHealthBar } from './PushHealthBar';
 import { Toaster } from './Toaster';
 import { Button } from './ui/Button';
 import { Loading } from './ui/Loading';
 import { errorMessage, listProjects } from '../lib/api';
-import { useDialog } from '../lib/useDialog';
 import { usePushHealth } from '../lib/usePushHealth';
 import type { Project } from '../lib/types';
+
+/** The grid floor under the page: lines running to a point on the horizon. */
+function Floor() {
+  return (
+    <svg className="hud-floor" viewBox="0 0 1440 360" preserveAspectRatio="none" aria-hidden="true">
+      <g stroke="currentColor" strokeWidth="1" fill="none" vectorEffect="non-scaling-stroke">
+        {[-500, -160, 180, 450, 720, 990, 1260, 1600, 1940].map((x) => (
+          <path key={x} d={`M720 0 L${x} 360`} vectorEffect="non-scaling-stroke" />
+        ))}
+        <path d="M0 50 H1440" opacity=".3" />
+        <path d="M0 115 H1440" opacity=".45" />
+        <path d="M0 200 H1440" opacity=".6" />
+        <path d="M0 300 H1440" opacity=".8" />
+      </g>
+    </svg>
+  );
+}
 
 export function Layout() {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
-  const drawerRef = useRef<HTMLDivElement>(null);
-
-  // The mobile menu is a modal dialog while it is open: focus moves into it,
-  // Escape closes it, and focus returns to the menu button.
-  useDialog(drawerOpen, drawerRef, () => setDrawerOpen(false));
 
   // Is this device still receiving notifications? Checked once the shell has
   // loaded (so the session is signed in), in the background, once per page load.
@@ -32,19 +41,8 @@ export function Layout() {
 
   // `main` is the scroll container (not the document), so a new page starts at its top.
   useEffect(() => {
-    setDrawerOpen(false);
     mainRef.current?.scrollTo({ top: 0 });
   }, [location.pathname]);
-
-  // From md up the sidebar is a fixed column, not a drawer: nothing to keep open.
-  useEffect(() => {
-    const wide = window.matchMedia('(min-width: 768px)');
-    const onChange = () => {
-      if (wide.matches) setDrawerOpen(false);
-    };
-    wide.addEventListener('change', onChange);
-    return () => wide.removeEventListener('change', onChange);
-  }, []);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -84,7 +82,8 @@ export function Layout() {
   if (err) {
     return (
       <div className="h-viewport flex items-center justify-center p-4">
-        <div className="max-w-md text-center">
+        <div className="hud-sky" aria-hidden="true" />
+        <div className="hud max-w-md text-center p-6">
           <h1 className="text-xl text-text mb-2">Could not load projects</h1>
           <p className="text-sm text-danger mb-4 break-words">{err}</p>
           <Button variant="primary" onClick={() => void loadProjects()}>
@@ -98,66 +97,29 @@ export function Layout() {
   if (!projects) {
     return (
       <div className="h-viewport flex items-center justify-center">
+        <div className="hud-sky" aria-hidden="true" />
         <Loading />
       </div>
     );
   }
 
   return (
-    // Fixed to the viewport height: the sidebar and `main` scroll on their own,
-    // so the sidebar stays in view and sticky bars inside `main` stick.
-    <div className="h-viewport flex overflow-hidden">
-      {drawerOpen && (
-        <div
-          className="md:hidden fixed inset-0 bg-black/50 z-40"
-          onClick={() => setDrawerOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* One sidebar for both layouts: a full-height column from md up, a
-          slide-over drawer below it. Safe-area padding: as a home-screen app on
-          iPhone the page runs under the status bar / notch (black-translucent +
-          viewport-fit=cover). */}
-      <div
-        ref={drawerRef}
-        id="app-menu"
-        tabIndex={-1}
-        role={drawerOpen ? 'dialog' : undefined}
-        aria-modal={drawerOpen ? true : undefined}
-        aria-label={drawerOpen ? 'Menu' : undefined}
-        className={clsx(
-          drawerOpen ? 'flex' : 'hidden md:flex',
-          'flex-shrink-0 bg-panel-2 focus:outline-none',
-          'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:shadow-2xl',
-          'max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] max-md:pl-[env(safe-area-inset-left)]',
-        )}
-      >
-        <Sidebar projects={projects} />
-      </div>
-
-      <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto">
-        {/* Mobile top bar with hamburger */}
-        <div className="md:hidden sticky top-0 z-30 bg-bg/95 backdrop-blur border-b border-border pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] flex items-center gap-3">
-          <button
-            onClick={() => setDrawerOpen((v) => !v)}
-            className="text-text hover:text-accent"
-            aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={drawerOpen}
-            aria-controls="app-menu"
-          >
-            {drawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-          <span className="text-text font-semibold tracking-wider">Shinobi 🥷</span>
-        </div>
+    // Fixed to the viewport height: `main` scrolls on its own, so the top bar
+    // stays in view and sticky bars inside `main` stick. The dock floats over
+    // the bottom of `main`, which keeps room for it.
+    <div className="h-viewport flex flex-col overflow-hidden">
+      <div className="hud-sky" aria-hidden="true" />
+      <Floor />
+      <TopBar />
+      <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto scrollbar-thin">
         {/* Not on the Push page: that page says the same in its own words. The
             sign-in page is not part of this app, so the bar cannot appear there. */}
         {location.pathname !== '/push' && <PushHealthBar health={pushHealth} />}
-        <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-8">
+        <div className="px-4 md:px-8 pt-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-8 md:pr-8">
           <Outlet context={{ projects }} />
         </div>
       </main>
-
+      <Dock />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <Toaster />
     </div>

@@ -10,7 +10,7 @@ import { stderr } from 'node:process';
 import { readEnvFile } from '../../dashboard/settings-store.js';
 import { parseCron, type CronMatcher } from '../../lib/cron.js';
 import { systemStatus } from '../../server/tools/system.js';
-import { isModuleEnabled, moduleName } from '../modules.js';
+import { isModuleEnabled, moduleName, modulePositions, placeOf } from '../modules.js';
 import type { ShinobiApi } from '../plugins/api.js';
 import { withTimeout } from '../plugins/invoke.js';
 import { sendPushSafe, type SafePushResult } from '../push/web-push.js';
@@ -28,8 +28,6 @@ const MAX_BODY = 1500;
 export interface BriefSectionDef {
   /** Unique within the plugin: lowercase letters, digits, `-`, `_`. */
   id: string;
-  /** Sort key among plugin sections (lower first, default 100). */
-  order?: number;
   /**
    * Plain text for the brief: a string (newlines allowed) or an array of
    * lines. Return null or an empty value to stay out of today's brief.
@@ -97,22 +95,33 @@ export interface RenderedBriefSection {
   error: string | null;
 }
 
-/** What each plugin has to say today, in the order of the brief. */
-export async function renderBriefSections(): Promise<RenderedBriefSection[]> {
+export interface RenderBriefOptions {
+  /** How long one section may take (default 5 s); a slower one counts as failed. */
+  timeoutMs?: number;
+}
+
+/**
+ * What each plugin has to say today, in the places of their modules (as the
+ * dock), a plugin's sections in the order it registered them. The sections
+ * render side by side, so one slow section costs its own time only.
+ */
+export async function renderBriefSections(options: RenderBriefOptions = {}): Promise<RenderedBriefSection[]> {
+  const timeoutMs = options.timeoutMs ?? SECTION_TIMEOUT_MS;
+  const positions = modulePositions();
   const ordered = [...sections.values()]
     .filter((s) => isModuleEnabled(s.plugin))
-    .sort((a, b) => (a.def.order ?? 100) - (b.def.order ?? 100) || a.plugin.localeCompare(b.plugin));
-  const out: RenderedBriefSection[] = [];
-  for (const s of ordered) {
-    const base = { plugin: s.plugin, id: s.def.id };
-    try {
-      const value = await withTimeout(Promise.resolve().then(() => s.def.render(s.api)), SECTION_TIMEOUT_MS, `brief '${s.def.id}'`);
-      out.push({ ...base, lines: sectionLines(value), error: null });
-    } catch (err) {
-      out.push({ ...base, lines: [], error: err instanceof Error ? err.message : String(err) });
-    }
-  }
-  return out;
+    .sort((a, b) => placeOf(positions, a.plugin) - placeOf(positions, b.plugin));
+  return Promise.all(
+    ordered.map(async (s): Promise<RenderedBriefSection> => {
+      const base = { plugin: s.plugin, id: s.def.id };
+      try {
+        const value = await withTimeout(Promise.resolve().then(() => s.def.render(s.api)), timeoutMs, `brief '${s.def.id}'`);
+        return { ...base, lines: sectionLines(value), error: null };
+      } catch (err) {
+        return { ...base, lines: [], error: err instanceof Error ? err.message : String(err) };
+      }
+    }),
+  );
 }
 
 export async function composeBrief(now = new Date()): Promise<Brief> {
