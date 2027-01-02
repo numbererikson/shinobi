@@ -391,8 +391,9 @@ export function Today() {
           </h1>
           {developmentOn && focus && (
             <div className="flex flex-wrap gap-2.5 mt-5">
-              <Link to={`/projects/${focus.id}`} className="hud-chip">
-                <b className="text-text font-semibold">{focus.title}</b> {String(focus.subtasks_done).padStart(2, '0')}/{String(focus.subtasks_total).padStart(2, '0')}
+              <Link to={`/projects/${focus.id}`} className="hud-chip" title={focus.title}>
+                <b className="text-text font-semibold truncate min-w-0">{focus.title}</b>
+                <span className="shrink-0">{String(focus.subtasks_done).padStart(2, '0')}/{String(focus.subtasks_total).padStart(2, '0')}</span>
               </Link>
               {running > 0 && (
                 <span className="hud-chip" style={{ ['--chip' as string]: 'var(--c-success)' }}>
