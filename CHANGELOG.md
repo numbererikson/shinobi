@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] — 2027-01-02
+
 ### Added
 
 - **Plugin tiles on Today.** A plugin can put a tile on the Today screen with
