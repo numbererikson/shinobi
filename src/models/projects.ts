@@ -20,7 +20,6 @@ export interface Project {
   updated_at: string;
   recent_summary_md: string | null;
   recent_summary_at: string | null;
-  recent_summary_provider: string | null;
   subtasks_total: number;
   subtasks_done: number;
 }
@@ -101,6 +100,13 @@ export function listProjects(options: ListProjectsOptions = {}): Project[] {
     ORDER BY ${PRIORITY_ORDER_SQL} DESC, projects.created_at DESC
   `;
   return getDb().prepare<unknown[], Project>(sql).all(...params);
+}
+
+/** Store the summary a session left as the project's recent summary: agent_bootstrap opens the next session with it. */
+export function setRecentSummary(projectId: number, summary: string): void {
+  getDb()
+    .prepare('UPDATE projects SET recent_summary_md = ?, recent_summary_at = CURRENT_TIMESTAMP WHERE id = ?')
+    .run(summary, projectId);
 }
 
 export function getProject(id: number): Project | null {

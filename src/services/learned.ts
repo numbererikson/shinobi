@@ -1,7 +1,7 @@
 // What Shinobi learned and waits for review.
 //
-// Two kinds wait: decision drafts (proposed by an agent at session closeout,
-// extracted from a transcript or a voice note) and suggested dead ends (an
+// Two kinds wait: decision drafts (proposed by an agent at session closeout)
+// and suggested dead ends (an
 // approach given up in a session, a pull request closed without merging, a
 // revert, the git history). The next session on the project reviews them:
 // agent_bootstrap hands them over, the session checks each against the code

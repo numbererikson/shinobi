@@ -19,7 +19,6 @@ export interface Project {
   updated_at: string;
   recent_summary_md: string | null;
   recent_summary_at: string | null;
-  recent_summary_provider: string | null;
   subtasks_total: number;
   subtasks_done: number;
 }
@@ -157,7 +156,6 @@ export interface DecisionDraft {
   status: DraftStatus;
   approved_decision_id: number | null;
   source: string;
-  extractor_model: string | null;
   created_at: string;
   processed_at: string | null;
 }

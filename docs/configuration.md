@@ -274,35 +274,6 @@ Shinobi uses word search. Details: [embedding-providers.md](embedding-providers.
 | `SHINOBI_MODELS_DIR` | `<config dir>/models` | Where the built-in model is downloaded. |
 | `SHINOBI_OLLAMA_URL` | `http://localhost:11434` | Address of the Ollama server. |
 
-## Language model (optional)
-
-Used by `extract_decisions`, `compress_session_summary`, the project summary
-that `session_closeout` refreshes, and decision extraction from voice notes.
-Without a provider, `session_closeout` stores the summary the agent wrote.
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `SHINOBI_LLM_PROVIDER` | `auto` | `groq`, `openai`, `ollama`, `none`. `auto` picks `groq` when `GROQ_API_KEY` is set, else `openai` when `OPENAI_API_KEY` is set, else none. |
-| `SHINOBI_LLM_API_KEY` | `GROQ_API_KEY` or `OPENAI_API_KEY` | Key for the chosen provider. |
-| `SHINOBI_LLM_MODEL` | `llama-3.3-70b-versatile` (groq), `gpt-4o-mini` (openai), `llama3.1:8b` (ollama) | Model name. |
-| `GROQ_BASE_URL` | `https://api.groq.com/openai/v1` | API address for `groq`. |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | API address for `openai`. |
-
-The `ollama` provider uses the Ollama server at `SHINOBI_OLLAMA_URL`
-(default `http://localhost:11434`), the same variable the embedding provider
-uses. Give Ollama's own address; the `/v1` of its OpenAI-compatible API is
-added where it is needed.
-
-## Voice notes (optional)
-
-The Voice capture page transcribes recordings through a Whisper API.
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `SHINOBI_TRANSCRIPTION_PROVIDER` | `auto` | `groq`, `openai`, `none`. `auto` picks by which of `GROQ_API_KEY`, `OPENAI_API_KEY` is set. |
-| `SHINOBI_TRANSCRIPTION_API_KEY` | `GROQ_API_KEY` or `OPENAI_API_KEY` | Key for the chosen provider. |
-| `SHINOBI_TRANSCRIPTION_MODEL` | `whisper-large-v3` (groq), `whisper-1` (openai) | Model name. |
-
 ## GitHub
 
 | Variable | Default | Purpose |

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
 import type { Database as DatabaseT } from 'better-sqlite3';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applyPendingMigrations, migrationChecksum, migrationsDir } from './migrations.js';
@@ -73,5 +73,31 @@ describe('the shipped migrations', () => {
     db.prepare("UPDATE subtasks SET files_touched = '[\"a.ts\"]' WHERE id = ?").run(task);
     const row = db.prepare('SELECT updated_at FROM subtasks WHERE id = ?').get(task) as { updated_at: string };
     expect(row.updated_at).not.toBe('2000-01-01 00:00:00');
+  });
+
+  it('drop the columns only the removed language model wrote, and keep the drafts and summaries', () => {
+    const files = readdirSync(migrationsDir()).filter((f) => f.endsWith('.sql')).sort();
+    const before = files.filter((f) => f < '0029');
+    const upTo = mkdtempSync(join(tmpdir(), 'shinobi-migrations-upto-'));
+    try {
+      for (const f of before) copyFileSync(join(migrationsDir(), f), join(upTo, f));
+      applyPendingMigrations(db, upTo);
+    } finally {
+      rmSync(upTo, { recursive: true, force: true });
+    }
+    const project = db.prepare("INSERT INTO projects (title, recent_summary_md, recent_summary_provider) VALUES ('P', 'Last session', 'groq:llama')").run().lastInsertRowid;
+    db.prepare("INSERT INTO decision_drafts (project_id, summary, rationale, source, extractor_model, source_text_hash) VALUES (?, 'S', 'R', 'closeout', 'groq:llama', 'abc')").run(project);
+
+    const result = applyPendingMigrations(db, migrationsDir());
+    expect(result.mismatched).toEqual([]);
+    expect(result.applied).toContain('0029_drop_llm_columns.sql');
+
+    const columns = (table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+    expect(columns('decision_drafts')).not.toContain('extractor_model');
+    expect(columns('decision_drafts')).not.toContain('source_text_hash');
+    expect(columns('projects')).not.toContain('recent_summary_provider');
+    expect(db.prepare('SELECT summary, source FROM decision_drafts').get()).toEqual({ summary: 'S', source: 'closeout' });
+    expect(db.prepare('SELECT recent_summary_md FROM projects WHERE id = ?').get(project)).toEqual({ recent_summary_md: 'Last session' });
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 });

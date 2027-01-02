@@ -81,12 +81,7 @@ import { countDraftsByStatus, listDrafts } from '../models/decision_drafts.js';
 import { forgetDecisionDraft, keepDecisionDraft, listLearned, scheduleLearnedPurge } from '../services/learned.js';
 import { syncPull, syncPush } from '../commands/sync.js';
 import { loadConfig } from '../lib/config.js';
-import { addNote } from '../models/notes.js';
 import { recordActivity } from '../models/activity.js';
-import { createDraft } from '../models/decision_drafts.js';
-import { extractDecisions } from '../services/extraction/decision-extractor.js';
-import { transcribeAudio } from '../services/transcription/whisper.js';
-import { createHash } from 'node:crypto';
 import { envPath, KNOWN_SETTINGS, listRedactedSettings, writeEnvPatch } from './settings-store.js';
 import {
   deleteSubscription,
@@ -372,8 +367,8 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     return c.json({ ok: updated !== null, subtask: updated });
   });
 
-  // A note saved without a project (a voice note, a note an agent added
-  // outside any project) gets one on the Unfiled page.
+  // A note saved without a project (one an agent added outside any project)
+  // gets one on the Unfiled page.
   app.patch('/api/notes/:id', async (c) => {
     const id = Number(c.req.param('id'));
     const body = await c.req.json<{ project_id?: unknown }>();
@@ -469,8 +464,8 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     });
   });
 
-  // Notes and tasks saved without a project (a voice note, a task an agent
-  // created outside any project): no project page shows them.
+  // Notes and tasks saved without a project (an agent added them outside any
+  // project): no project page shows them.
   app.get('/api/unfiled', (c) =>
     c.json({
       notes: listNotes({ projectId: null, limit: UNFILED_LIST_CAP }),
@@ -589,187 +584,6 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     } catch (err) {
       return c.json(
         { ok: false, action: 'pull', error: err instanceof Error ? err.message : String(err) },
-        500,
-      );
-    }
-  });
-
-  // ---- Voice capture: audio → Whisper → text + actions ----
-
-  app.post('/api/audio/transcribe', async (c) => {
-    try {
-      const form = await c.req.formData();
-      const file = form.get('audio');
-      if (!(file instanceof File)) {
-        return c.json({ ok: false, error: 'audio file required' }, 400);
-      }
-      const buf = Buffer.from(await file.arrayBuffer());
-      const result = await transcribeAudio(buf, file.name || 'recording.webm', file.type || 'audio/webm');
-      return c.json({ ok: true, ...result });
-    } catch (err) {
-      return c.json(
-        { ok: false, error: err instanceof Error ? err.message : String(err) },
-        500,
-      );
-    }
-  });
-
-  app.post('/api/voice/save-note', async (c) => {
-    try {
-      const body = (await c.req.json()) as { project_id?: number; text?: string; tags?: string[]; session_id?: string };
-      if (!body.text || body.text.trim() === '') {
-        return c.json({ ok: false, error: 'text required' }, 400);
-      }
-      const note = addNote({
-        project_id: typeof body.project_id === 'number' ? body.project_id : null,
-        body: body.text,
-        tags: Array.isArray(body.tags) ? body.tags : ['voice'],
-        claude_session_id: body.session_id ?? null,
-      });
-      recordActivity({
-        project_id: note.project_id,
-        session_id: note.claude_session_id,
-        action_type: 'voice_note',
-        action_details: body.text.slice(0, 200),
-        entity_type: 'note',
-        entity_id: note.id,
-      });
-      return c.json({ ok: true, note });
-    } catch (err) {
-      return c.json(
-        { ok: false, error: err instanceof Error ? err.message : String(err) },
-        500,
-      );
-    }
-  });
-
-  app.post('/api/voice/meeting/process', async (c) => {
-    // One-shot meeting pipeline: upload audio → Whisper transcribe → save
-    // as a note tagged "meeting" → run decision extractor → return all
-    // draft IDs so the user can review on the project Drafts tab.
-    try {
-      const form = await c.req.formData();
-      const file = form.get('audio');
-      const projectIdRaw = form.get('project_id');
-      const sessionId = form.get('session_id');
-      const titleRaw = form.get('title');
-      if (!(file instanceof File)) return c.json({ ok: false, error: 'audio file required' }, 400);
-      const projectId = typeof projectIdRaw === 'string' && projectIdRaw.length > 0 ? Number(projectIdRaw) : null;
-      if (projectId === null || !Number.isFinite(projectId)) {
-        return c.json({ ok: false, error: 'project_id required' }, 400);
-      }
-
-      const buf = Buffer.from(await file.arrayBuffer());
-      const sizeBytes = buf.length;
-      const transcription = await transcribeAudio(buf, file.name || 'meeting.webm', file.type || 'audio/webm');
-      const transcript = transcription.text;
-      if (transcript.length === 0) {
-        return c.json({ ok: false, error: 'whisper returned empty transcript' }, 502);
-      }
-
-      const title = typeof titleRaw === 'string' && titleRaw.length > 0 ? titleRaw : `Meeting ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`;
-      const noteBody = `# ${title}\n\n${transcript}`;
-      const note = addNote({
-        project_id: projectId,
-        body: noteBody,
-        tags: ['meeting', 'voice'],
-        claude_session_id: typeof sessionId === 'string' ? sessionId : null,
-      });
-      recordActivity({
-        project_id: projectId,
-        session_id: typeof sessionId === 'string' ? sessionId : null,
-        action_type: 'meeting_transcribed',
-        action_details: `${title} (${(sizeBytes / 1024 / 1024).toFixed(2)} MB, ${transcript.length} chars)`,
-        entity_type: 'note',
-        entity_id: note.id,
-      });
-
-      const extracted = await extractDecisions(transcript);
-      const sourceHash = createHash('sha256').update(transcript).digest('hex').slice(0, 32);
-      const draftIds = extracted.decisions.map((d) =>
-        createDraft({
-          project_id: projectId,
-          session_id: typeof sessionId === 'string' ? sessionId : null,
-          kind: d.kind,
-          summary: d.summary,
-          rationale: d.rationale,
-          alternatives_considered: d.alternatives_considered,
-          files_touched: d.files_touched,
-          source: 'voice',
-          extractor_model: `${extracted.provider}:${extracted.model}`,
-          source_text_hash: sourceHash,
-        }).id,
-      );
-      if (draftIds.length > 0) {
-        recordActivity({
-          project_id: projectId,
-          session_id: typeof sessionId === 'string' ? sessionId : null,
-          action_type: 'meeting_decisions_extracted',
-          action_details: `${draftIds.length} draft(s) via ${extracted.provider}:${extracted.model}`,
-          entity_type: 'project',
-          entity_id: projectId,
-        });
-      }
-
-      return c.json({
-        ok: true,
-        note_id: note.id,
-        title,
-        transcript_chars: transcript.length,
-        audio_size_bytes: sizeBytes,
-        audio_duration_seconds: transcription.duration_seconds,
-        transcription_provider: transcription.provider,
-        transcription_model: transcription.model,
-        extractor_provider: extracted.provider,
-        extractor_model: extracted.model,
-        drafts_extracted: draftIds.length,
-        draft_ids: draftIds,
-      });
-    } catch (err) {
-      return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 500);
-    }
-  });
-
-  app.post('/api/voice/extract-decisions', async (c) => {
-    try {
-      const body = (await c.req.json()) as { project_id?: number; text?: string; session_id?: string };
-      if (!body.project_id || !body.text || body.text.trim() === '') {
-        return c.json({ ok: false, error: 'project_id + text required' }, 400);
-      }
-      const result = await extractDecisions(body.text);
-      const sourceHash = createHash('sha256').update(body.text).digest('hex').slice(0, 32);
-      const persistedIds = result.decisions.map((d) =>
-        createDraft({
-          project_id: body.project_id!,
-          session_id: body.session_id ?? null,
-          kind: d.kind,
-          summary: d.summary,
-          rationale: d.rationale,
-          alternatives_considered: d.alternatives_considered,
-          files_touched: d.files_touched,
-          source: 'voice',
-          extractor_model: `${result.provider}:${result.model}`,
-          source_text_hash: sourceHash,
-        }).id,
-      );
-      recordActivity({
-        project_id: body.project_id,
-        session_id: body.session_id ?? null,
-        action_type: 'voice_extract_decisions',
-        action_details: `${persistedIds.length} draft(s) via ${result.provider}:${result.model}`,
-        entity_type: 'project',
-        entity_id: body.project_id,
-      });
-      return c.json({
-        ok: true,
-        provider: result.provider,
-        model: result.model,
-        drafts_extracted: result.decisions.length,
-        persisted_draft_ids: persistedIds,
-      });
-    } catch (err) {
-      return c.json(
-        { ok: false, error: err instanceof Error ? err.message : String(err) },
         500,
       );
     }

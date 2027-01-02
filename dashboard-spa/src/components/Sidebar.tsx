@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { clsx } from 'clsx';
-import { Activity, Bell, CheckSquare, Code, FolderOpen, GraduationCap, Inbox as InboxIcon, ListChecks, LogOut, Mic, Package, Search, Settings as SettingsIcon } from 'lucide-react';
+import { Activity, Bell, CheckSquare, Code, FolderOpen, GraduationCap, Inbox as InboxIcon, ListChecks, LogOut, Package, Search, Settings as SettingsIcon } from 'lucide-react';
 import { WorkspaceBadge } from './WorkspaceBadge';
 import { PluginIcon } from './PluginIcon';
 import { getSession, getTelemetrySummary, listNotifications, listPluginPages, type PluginPageSummary } from '../lib/api';
@@ -156,9 +156,6 @@ export function Sidebar({ projects }: SidebarProps) {
           <ul className="mb-4">
             <li>
               <NavLink to="/sessions" active={path === '/sessions'}>All sessions</NavLink>
-            </li>
-            <li>
-              <NavLink to="/voice" active={path === '/voice'} icon={<Mic className="w-3.5 h-3.5" />}>Voice capture</NavLink>
             </li>
             <li>
               <NavLink to="/approvals" active={path === '/approvals'} icon={<CheckSquare className="w-3.5 h-3.5" />}>Approvals</NavLink>

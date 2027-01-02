@@ -15,7 +15,6 @@ const GROUP_LABEL: Record<string, string> = {
   storage: 'Storage',
   dashboard: 'Dashboard',
   embedding: 'Embedding (semantic recall)',
-  llm: 'LLM (extraction + summarization)',
   sync: 'Sync',
   push: 'Push notifications',
   github: 'GitHub',

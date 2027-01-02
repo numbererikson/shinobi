@@ -19,8 +19,8 @@ import type { Project } from '../lib/types';
 import { notifyUnfiledChanged } from '../lib/unfiled';
 
 /**
- * Notes and tasks that belong to no project: a voice note saved without one,
- * a task an agent created on its own. Each can be given a project here, and
+ * Notes and tasks that belong to no project: a note or a task an agent added
+ * outside any project. Each can be given a project here, and
  * leaves the page when it has one. A search hit for such a row leads here
  * ("/unfiled#note-12", "/unfiled#task-5") and marks it.
  */

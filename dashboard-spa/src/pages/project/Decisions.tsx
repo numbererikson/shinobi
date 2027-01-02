@@ -79,7 +79,7 @@ export function Decisions() {
     <div className="bg-panel border-l-4 border-l-warning rounded-md p-3 mb-4 flex items-center justify-between gap-3">
       <span className="text-sm">
         <strong>{draft_counts.pending} pending decision draft{draft_counts.pending > 1 ? 's' : ''}</strong>{' '}
-        <span className="text-text-muted">extracted via LLM</span>
+        <span className="text-text-muted">proposed by agents, waiting for review</span>
       </span>
       <Link to={`/projects/${project.id}/decision-drafts`} className="text-accent text-sm hover:underline">
         Review →

@@ -22,6 +22,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ever wrote or read. Migration 0028 drops it and recreates the `updated_at`
   trigger on the same columns otherwise; task results no longer carry the
   field.
+- **Shinobi's own language model.** The agent in your session reads, decides
+  and summarises; Shinobi no longer calls Groq, OpenAI or Ollama for it.
+  Gone are the `extract_decisions` and `compress_session_summary` tools, the
+  dashboard's Voice capture page with its transcription and meeting upload
+  (`/api/audio/transcribe`, `/api/voice/*`), and the LLM group on the
+  Settings page. `session_closeout` now always stores the summary the agent
+  wrote as the project's recent summary, and no longer returns
+  `compressed_summary`, `summary_skip_reason` or `summary_fallback_persisted`;
+  `agent_bootstrap`'s `recent_summary` no longer has a `provider`. Migration
+  0029 drops the columns only that model wrote (`decision_drafts.extractor_model`,
+  `decision_drafts.source_text_hash`, `projects.recent_summary_provider`).
+  Search by meaning is unchanged. You can delete `SHINOBI_LLM_PROVIDER`,
+  `SHINOBI_LLM_API_KEY`, `SHINOBI_LLM_MODEL`, `GROQ_API_KEY`, `GROQ_BASE_URL`,
+  `OPENAI_BASE_URL` and `SHINOBI_TRANSCRIPTION_*` from your settings; keep
+  `OPENAI_API_KEY` if the `openai` embedding provider uses it.
 
 ## [0.24.2] — 2027-01-01
 

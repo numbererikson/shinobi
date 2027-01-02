@@ -17,8 +17,6 @@ type Item = { kind: 'decision'; at: string; draft: Draft } | { kind: 'dead_end';
 
 const DRAFT_SOURCE: Record<string, string> = {
   closeout: 'proposed at the end of a session',
-  extraction: 'read from a transcript',
-  voice: 'from a voice note',
 };
 
 /** A decision an agent proposed: Keep makes it a decision of its project, Forget rejects it. */
