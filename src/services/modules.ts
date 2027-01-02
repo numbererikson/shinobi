@@ -1,5 +1,5 @@
 import { getDb } from '../lib/db.js';
-import { pageOrderOf, pageTitleOf } from './plugins/pages.js';
+import { pageTitleOf } from './plugins/pages.js';
 import { listLoadedPlugins } from './plugins/state.js';
 
 /**
@@ -7,8 +7,9 @@ import { listLoadedPlugins } from './plugins/state.js';
  * ends, notes, plans, recall, approvals …) plus every loaded plugin. Each can
  * be switched off on its own: its MCP tools leave tools/list and refuse
  * calls, and its dashboard pages disappear. Everything is on by default.
- * The owner also sets the order of the plugin modules (the apps in the
- * sidebar); Development always comes first.
+ * Plugin modules (the apps in the sidebar) come in the order they were
+ * installed until the owner sets another on Settings → Modules; a plugin does
+ * not choose its place. Development always comes first.
  */
 
 export const DEVELOPMENT = 'development';
@@ -76,8 +77,32 @@ export function modulePositions(): Map<string, number> {
 }
 
 /**
- * Place the plugin modules in this order; a plugin left out loses its place
- * and follows the placed ones. Switching a module on or off is kept.
+ * Give a place to each module that has none, after the placed ones, in the
+ * order given (the order the plugins were installed). Runs when the plugins
+ * load, so a new plugin comes last and an old one keeps its place.
+ */
+export function ensureModulePositions(installOrder: string[]): void {
+  const db = getDb();
+  const positions = modulePositions();
+  let next = Math.max(0, ...positions.values()) + 1;
+  const place = db.prepare(
+    `INSERT INTO modules (id, position, updated_at) VALUES (?, ?, datetime('now'))
+     ON CONFLICT(id) DO UPDATE SET position = excluded.position, updated_at = excluded.updated_at`,
+  );
+  db.transaction(() => {
+    for (const id of installOrder) if (!positions.has(id)) place.run(id, next++);
+  })();
+}
+
+/** A removed plugin loses its place and its switch: installed again, it comes last and is on. */
+export function forgetModule(id: string): void {
+  getDb().prepare('DELETE FROM modules WHERE id = ?').run(id);
+}
+
+/**
+ * The owner's order of the plugin modules (Settings → Modules); a plugin left
+ * out loses its place and follows the placed ones. Switching a module on or
+ * off is kept.
  */
 export function setModuleOrder(ids: string[]): void {
   const db = getDb();
@@ -114,17 +139,13 @@ export function knownModuleIds(): string[] {
   return [DEVELOPMENT, ...listLoadedPlugins().map((p) => p.name)];
 }
 
-/**
- * Development first, then the plugins as the sidebar shows their apps: in the
- * owner's order, the unplaced ones after it in the order their plugins ask
- * for (pageOrderOf), then by name.
- */
+/** Development first, then the plugins in their places, as the sidebar shows their apps. */
 export function listModules(builtinToolCount: number): ModuleInfo[] {
   const disabled = disabledModules();
   const positions = modulePositions();
   const plugins = listLoadedPlugins()
-    .map((p) => ({ p, place: placeOf(positions, p.name), asked: pageOrderOf(p.name), name: moduleName(p.name) }))
-    .sort((a, b) => a.place - b.place || a.asked - b.asked || a.name.localeCompare(b.name));
+    .map((p) => ({ p, place: placeOf(positions, p.name), name: moduleName(p.name) }))
+    .sort((a, b) => a.place - b.place);
   return [
     { id: DEVELOPMENT, name: 'Development', kind: 'builtin', enabled: !disabled.has(DEVELOPMENT), tools: builtinToolCount, pages: [], error: null },
     ...plugins.map(({ p, name }) => ({

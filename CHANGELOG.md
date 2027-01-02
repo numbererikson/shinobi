@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.1] — 2027-01-02
+
+### Changed
+
+- **A plugin no longer picks its place.** The apps in the sidebar, the
+  module list and the plugin sections of the morning brief come in the order
+  the plugins were installed (the install time the dashboard recorded, else
+  the file's), until you set your own order with the arrows on Settings →
+  Modules, which then stays until you change it. A plugin installed later
+  comes last; a removed plugin loses its place, and installed again comes
+  last. The `order` of `registerPage` and `brief` is no longer read.
+
 ## [0.26.0] — 2027-01-02
 
 ### Added

@@ -10,7 +10,7 @@ import { stderr } from 'node:process';
 import { readEnvFile } from '../../dashboard/settings-store.js';
 import { parseCron, type CronMatcher } from '../../lib/cron.js';
 import { systemStatus } from '../../server/tools/system.js';
-import { isModuleEnabled, moduleName } from '../modules.js';
+import { isModuleEnabled, moduleName, modulePositions, placeOf } from '../modules.js';
 import type { ShinobiApi } from '../plugins/api.js';
 import { withTimeout } from '../plugins/invoke.js';
 import { sendPushSafe, type SafePushResult } from '../push/web-push.js';
@@ -28,8 +28,6 @@ const MAX_BODY = 1500;
 export interface BriefSectionDef {
   /** Unique within the plugin: lowercase letters, digits, `-`, `_`. */
   id: string;
-  /** Sort key among plugin sections (lower first, default 100). */
-  order?: number;
   /**
    * Plain text for the brief: a string (newlines allowed) or an array of
    * lines. Return null or an empty value to stay out of today's brief.
@@ -97,11 +95,12 @@ export interface RenderedBriefSection {
   error: string | null;
 }
 
-/** What each plugin has to say today, in the order of the brief. */
+/** What each plugin has to say today, in the places of their modules (as the sidebar), a plugin's sections in the order it registered them. */
 export async function renderBriefSections(): Promise<RenderedBriefSection[]> {
+  const positions = modulePositions();
   const ordered = [...sections.values()]
     .filter((s) => isModuleEnabled(s.plugin))
-    .sort((a, b) => (a.def.order ?? 100) - (b.def.order ?? 100) || a.plugin.localeCompare(b.plugin));
+    .sort((a, b) => placeOf(positions, a.plugin) - placeOf(positions, b.plugin));
   const out: RenderedBriefSection[] = [];
   for (const s of ordered) {
     const base = { plugin: s.plugin, id: s.def.id };

@@ -7,6 +7,8 @@ export interface PluginCandidate {
   name: string;
   source: 'user';
   module_path: string;
+  /** The file in the plugins directory, e.g. "shinobi-plugin-music.mjs". */
+  file: string;
 }
 
 /**
@@ -47,6 +49,7 @@ export async function discoverPlugins(): Promise<PluginCandidate[]> {
       name: pluginNameOf(entry),
       source: 'user',
       module_path: pathToFileURL(full).href,
+      file: entry,
     });
   }
   return out;

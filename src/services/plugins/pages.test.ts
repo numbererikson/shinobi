@@ -48,15 +48,16 @@ afterEach(() => {
 });
 
 describe('registerPluginPage', () => {
-  it('lists pages sorted by order then title, with a safe icon', () => {
+  it('lists a plugin\'s pages in the order it registered them, with a safe icon; a number of its own changes nothing', () => {
     plugin('user/a');
     registerPluginPage('user/a', { id: 'zeta', title: 'Zeta', icon: 'music', render: () => [] });
     registerPluginPage('user/a', { id: 'alpha', title: 'Alpha', icon: 'not-an-icon', render: () => [] });
-    registerPluginPage('user/a', { id: 'first', title: 'Zz first', order: 1, render: () => [] });
+    // A plugin written for an older host may still pass order: it is not a place.
+    registerPluginPage('user/a', { id: 'first', title: 'Zz first', order: 1, render: () => [] } as Parameters<typeof registerPluginPage>[1]);
     expect(listPluginPages()).toEqual([
-      { id: 'first', title: 'Zz first', icon: 'package', plugin: 'user/a' },
-      { id: 'alpha', title: 'Alpha', icon: 'package', plugin: 'user/a' },
       { id: 'zeta', title: 'Zeta', icon: 'music', plugin: 'user/a' },
+      { id: 'alpha', title: 'Alpha', icon: 'package', plugin: 'user/a' },
+      { id: 'first', title: 'Zz first', icon: 'package', plugin: 'user/a' },
     ]);
   });
 

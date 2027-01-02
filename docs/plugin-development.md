@@ -243,6 +243,11 @@ list of blocks and the dashboard draws them. Plugins never ship UI code, so a
 page cannot run script in the dashboard, and a single-file plugin stays a
 single file.
 
+A plugin does not choose its place: the apps come in the order their
+plugins were installed, until the owner sets another with the arrows on
+Settings → Modules (`order` is no longer read). A plugin with several pages
+lists them in the order it registers them.
+
 ```js
 export default function register(registry) {
   registry.registerTool({ name: 'plugin_music_control', /* … */ });
@@ -252,7 +257,6 @@ export default function register(registry) {
       id: 'music',            // /apps/music — lowercase, digits, dashes; unique across plugins
       title: 'Music',
       icon: 'music',          // music | shield | dumbbell | swords | home | chart | list | package
-      order: 10,              // sidebar position (lower first), optional; the owner's order on Settings → Modules comes first
       theme: 'default',       // optional colour preset for this page: default | hologram (0.13.0+)
       render: async () => ({
         refreshSeconds: 5,    // optional auto-refresh while the page is open (min 2)
@@ -430,7 +434,6 @@ projects. A plugin adds its own lines:
 if (typeof registry.brief === 'function') {
   registry.brief({
     id: 'today',
-    order: 10, // lower first among plugin sections (default 100)
     render: () => {
       const due = todaysReminders();
       return due.length ? `🔔 Today: ${due.map((r) => `${r.time} ${r.text}`).join(', ')}` : null;

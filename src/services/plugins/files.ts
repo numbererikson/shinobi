@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { deletePluginSettings } from '../../models/plugin_settings.js';
 import { pluginNameOf, userPluginsDir } from './discovery.js';
 import { declaredSettings, missingSettings } from './settings.js';
+import { forgetModule } from '../modules.js';
 import { listLoadedPlugins } from './state.js';
 
 /**
@@ -97,6 +98,17 @@ function readManifest(): Record<string, SourceEntry> {
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, SourceEntry>) : {};
   } catch {
     return {};
+  }
+}
+
+/** When a plugin file was installed (ms): the time the dashboard recorded, else the file's own. */
+export function installedAtOf(file: string): number {
+  const recorded = Date.parse(readManifest()[file]?.installed_at ?? '');
+  if (Number.isFinite(recorded)) return recorded;
+  try {
+    return statSync(join(userPluginsDir(), file)).mtimeMs;
+  } catch {
+    return Number.MAX_SAFE_INTEGER;
   }
 }
 
@@ -342,8 +354,10 @@ export function removePluginFile(file: string): boolean {
     delete m[file];
     writeManifest(m);
   }
-  // Its settings (an address, a password) are the plugin's: they go with it.
+  // Its settings (an address, a password) are the plugin's: they go with it,
+  // and so does its place among the apps: installed again, it comes last.
   deletePluginSettings(pluginNameOf(file));
+  forgetModule(pluginNameOf(file));
   if (existed) removedSinceStart = true;
   return existed;
 }

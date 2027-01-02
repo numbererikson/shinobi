@@ -74,8 +74,6 @@ export interface PluginPageDef {
   title: string;
   /** Icon hint from a small fixed set (music, shield, dumbbell, home, chart, list, package). */
   icon?: string;
-  /** Optional sort key for the sidebar (lower first). */
-  order?: number;
   /** Optional colour preset for this page only (default | hologram). */
   theme?: PageTheme;
   render: () => unknown[] | PluginPageRender | Promise<unknown[] | PluginPageRender>;
@@ -173,42 +171,22 @@ function summary(p: RegisteredPage): PluginPageSummary {
   };
 }
 
-/** The first page of a plugin, in the order it asks for; null when it has none. */
-function firstPageOf(pluginName: string): RegisteredPage | null {
-  let first: RegisteredPage | null = null;
-  for (const page of pages.values()) {
-    if (page.plugin !== pluginName) continue;
-    if (!first || (page.def.order ?? 100) < (first.def.order ?? 100)) first = page;
-  }
-  return first;
-}
-
-/** The order a plugin asks for: the lowest `order` of its pages; a plugin without a page comes last. */
-export function pageOrderOf(pluginName: string): number {
-  const first = firstPageOf(pluginName);
-  return first ? (first.def.order ?? 100) : Number.MAX_SAFE_INTEGER;
-}
-
-/** The name the sidebar shows for a plugin: the title of its first page; null when it has none. */
+/** The name the sidebar shows for a plugin: the title of the first page it registered; null when it has none. */
 export function pageTitleOf(pluginName: string): string | null {
-  return firstPageOf(pluginName)?.def.title ?? null;
+  for (const page of pages.values()) if (page.plugin === pluginName) return page.def.title;
+  return null;
 }
 
 /**
- * The sidebar's apps: in the owner's order of their modules (Settings →
- * Modules), then the order the plugin asks for, then by title. listModules()
- * sorts the modules by the same rule, so both lists agree.
+ * The sidebar's apps, in the places of their modules (install order, or the
+ * owner's order from Settings → Modules); a plugin's own pages in the order it
+ * registered them. listModules() uses the same places, so both lists agree.
  */
 export function listPluginPages(): PluginPageSummary[] {
   const positions = modulePositions();
   return [...pages.values()]
     .filter((p) => isModuleEnabled(p.plugin))
-    .sort(
-      (a, b) =>
-        placeOf(positions, a.plugin) - placeOf(positions, b.plugin) ||
-        (a.def.order ?? 100) - (b.def.order ?? 100) ||
-        a.def.title.localeCompare(b.def.title),
-    )
+    .sort((a, b) => placeOf(positions, a.plugin) - placeOf(positions, b.plugin))
     .map(summary);
 }
 

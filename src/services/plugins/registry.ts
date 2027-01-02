@@ -19,6 +19,8 @@ import {
   type PushSender,
 } from './notify.js';
 import { findPlugin, recordPlugin } from './state.js';
+import { installedAtOf } from './files.js';
+import { ensureModulePositions } from '../modules.js';
 import { registerPluginPage, type PluginPageDef } from './pages.js';
 import { registerPluginSchedule, validateScheduleDef, type PluginScheduleDef } from './schedules.js';
 import { registerBriefSection, validateBriefSection, type BriefSectionDef } from '../brief/brief.js';
@@ -283,4 +285,8 @@ export async function loadDiscoveredPlugins(): Promise<void> {
       stderr.write(`shinobi plugin: register failed for ${candidate.name}: ${info?.error}\n`);
     }
   }
+
+  // A plugin seen for the first time takes the next place among the apps, in the order the
+  // files were installed; one that has a place (from earlier, or from the owner) keeps it.
+  ensureModulePositions([...found].sort((a, b) => installedAtOf(a.file) - installedAtOf(b.file)).map((c) => c.name));
 }
