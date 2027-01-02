@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Generates PNG icons at PWA-required sizes (192, 512) from the source
-// SVG. Run via `npm run gen-icons`. The SVG renders an emoji ninja on
-// the dashboard's dark background — Chrome Android needs PNG fallbacks
-// before it offers "Install app" instead of "Add to home screen".
+// SVG. Run via `npm run gen-icons`. The SVG is the green hexagon with 忍
+// drawn as strokes — Chrome Android needs PNG fallbacks before it offers
+// "Install app" instead of "Add to home screen".
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

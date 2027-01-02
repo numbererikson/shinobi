@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { Activity, Bell, Inbox as InboxIcon, LogOut, Menu, Search, X } from 'lucide-react';
+import { Logo } from './Logo';
 import { SyncPanel } from './SyncPanel';
 import { getSession, getTelemetrySummary, listNotifications } from '../lib/api';
 import { useDialog } from '../lib/useDialog';
@@ -107,9 +108,7 @@ export function TopBar() {
     <header className="flex-none z-30 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 md:px-8 pt-4 pb-2">
         <Link to="/" className="flex items-center gap-3 shrink-0" aria-label="Shinobi, today">
-          <span className="hud-hex grid place-items-center w-9 h-10 text-bg font-bold bg-gradient-to-br from-text via-accent to-accent-2 drop-shadow-[0_0_12px_rgb(var(--c-accent)/0.7)]" aria-hidden="true">
-            忍
-          </span>
+          <Logo className="w-10 h-10 drop-shadow-[0_0_12px_rgb(var(--c-accent)/0.7)]" />
           <span className="font-label font-semibold text-lg tracking-[0.32em] text-text">SHINOBI</span>
         </Link>
 

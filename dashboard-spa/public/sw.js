@@ -6,7 +6,7 @@
 
 // Bump when cached static files change in place (icons keep their names):
 // activate deletes every other cache, so clients drop the old copies.
-const CACHE_NAME = 'shinobi-v2';
+const CACHE_NAME = 'shinobi-v3';
 // The shell is stored once, under this address, whichever page was opened.
 const SHELL = '/';
 const PRECACHE = [SHELL];

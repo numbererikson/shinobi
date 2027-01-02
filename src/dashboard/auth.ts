@@ -138,18 +138,18 @@ function signinPage(next: string, error?: string): string {
   // The form matters for an installed PWA (iOS home screen): it has no address
   // bar and does not share Safari's cookies. POST keeps the token out of URLs.
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><title>Shinobi — sign in</title></head>
-<body style="font-family:-apple-system,Segoe UI,sans-serif;background:#0f1216;color:#d8dee9;display:flex;justify-content:center;padding:24px">
-<main style="max-width:440px;width:100%;background:#161b22;border:1px solid #2a313c;border-radius:8px;padding:24px">
-<h2 style="margin-top:0;color:#eceff4">🥷 Sign in to Shinobi</h2>
-${error ? `<p style="color:#bf616a">${escHtml(error)}</p>` : ''}
+<body style="font-family:-apple-system,Segoe UI,sans-serif;background:#010603;color:#e4ffef;display:flex;justify-content:center;padding:24px">
+<main style="max-width:440px;width:100%;background:#06140d;border:1px solid #1f5236;border-radius:8px;padding:24px">
+<h2 style="margin-top:0;color:#e4ffef"><img src="/icon-192.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:10px;border-radius:9px">Sign in to Shinobi</h2>
+${error ? `<p style="color:#ff4d6d">${escHtml(error)}</p>` : ''}
 <form method="post" action="${SIGNIN_PATH}">
 <input type="hidden" name="next" value="${escHtml(next)}">
 <label for="token" style="display:block;margin:12px 0 4px">Dashboard token</label>
-<input id="token" type="password" name="token" autocomplete="current-password" required autofocus style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border-radius:4px;border:1px solid #3b4252;background:#0f1216;color:#eceff4">
-<button type="submit" style="margin-top:16px;padding:10px 16px;font-size:16px;font-weight:600;border-radius:4px;border:1px solid #5e81ac;background:#5e81ac;color:#fff;cursor:pointer">Sign in</button>
+<input id="token" type="password" name="token" autocomplete="current-password" required autofocus style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border-radius:4px;border:1px solid #1f5236;background:#010603;color:#e4ffef">
+<button type="submit" style="margin-top:16px;padding:10px 16px;font-size:16px;font-weight:600;border-radius:4px;border:1px solid #39ff88;background:#39ff88;color:#010603;cursor:pointer">Sign in</button>
 </form>
-<p style="font-size:13px;color:#9aa5b1">This device stays signed in while you use it, and asks again after 30 days without a visit. The token is the <code>SHINOBI_DASHBOARD_TOKEN</code> this server was started with, or the <code>dashboard-token</code> file in its config directory.</p>
-<p style="font-size:13px;color:#9aa5b1">API clients send <code>Authorization: Bearer YOUR_TOKEN</code>.</p>
+<p style="font-size:13px;color:#8fbfa2">This device stays signed in while you use it, and asks again after 30 days without a visit. The token is the <code>SHINOBI_DASHBOARD_TOKEN</code> this server was started with, or the <code>dashboard-token</code> file in its config directory.</p>
+<p style="font-size:13px;color:#8fbfa2">API clients send <code>Authorization: Bearer YOUR_TOKEN</code>.</p>
 </main></body></html>`;
 }
 
