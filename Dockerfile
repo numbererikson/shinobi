@@ -87,11 +87,12 @@ RUN groupadd --system --gid 10001 shinobi \
 WORKDIR /app
 
 COPY --from=prod-deps /app/node_modules node_modules
+# Plugins that are part of Shinobi (the Themes plugin), loaded next to those in /data/plugins.
+# Below the app code: a version bump changes only the last three layers (the image check).
+COPY bundled-plugins bundled-plugins
 COPY --from=build /app/dist dist
 COPY package.json ./
 COPY migrations migrations
-# Plugins that are part of Shinobi (the Themes plugin), loaded next to those in /data/plugins.
-COPY bundled-plugins bundled-plugins
 COPY docs/plugin-development.md docs/
 
 VOLUME /data
