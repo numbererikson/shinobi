@@ -13,12 +13,52 @@ described in other words or another language) and tells the agent what was
 tried and why it failed. It can also ask you for approval on your phone and
 wait for the answer.
 
-It works with any MCP client: Claude Code, Cursor, Cline, Continue.dev, Zed.
+It is also an MCP hub: a plugin turns a tool you use into tools of Claude's
+own, so you run your music, your home network, your training or anything
+else you write a plugin for from one conversation, by voice too. Your agent
+can write the plugin; you install it after reading its code.
+
+It works with any MCP client: Claude Code, Cursor, Cline, Continue.dev, Zed,
+and, through a server of your own, the Claude app on the web and the phone.
 
 By default Shinobi runs on your machine: the MCP client starts it over stdio
 and everything is stored in one SQLite file in `~/.shinobi/`. To use the same
 database from several devices, run `shinobi serve` on a server of your own
 ([remote mode](docs/remote-mcp.md)).
+
+[![Shinobi in 57 seconds: an agent stopped before it repeats a failed approach, the dashboard, an approval from the phone, one conversation for every tool](docs/img/demo-poster.webp)](https://shinobi-apps.com/shinobi/)
+
+▶ [Watch the 57-second demo](https://shinobi-apps.com/shinobi/) (invented
+data; the search and plugin answers in it are real).
+
+## The moment it exists for
+
+An agent is about to "generate invoice PDFs with a headless browser while the
+customer waits for the response". Before it starts, `check_dead_ends`
+answers (shortened):
+
+```json
+{
+  "verdict": "matches_found",
+  "matches": [
+    {
+      "attempted_approach": "Render PDFs with headless Chrome inside the request",
+      "failure_reason": "p95 went from 300 ms to 4 s and the pod was OOM-killed under load.",
+      "files_involved": ["src/invoices/pdf.ts"],
+      "dependencies": [{ "name": "puppeteer", "spec": "22.6.0" }],
+      "never_retry": true,
+      "signals": { "recency": 1, "semantic": 0.418 }
+    }
+  ]
+}
+```
+
+The words differ from the record; the meaning matched. With the Claude Code
+plugin the agent does not have to ask: related dead ends arrive with your
+prompt when the match is close, and after an edit to a file a dead end
+names. With the [GitHub webhook](docs/github-integration.md), when
+`puppeteer` moves past 22.6.0 the record is flagged as possibly outdated
+instead of blocking a fix that may now work.
 
 ![The dead ends of a project in the Shinobi dashboard: what was tried, why it failed, the files involved](docs/img/dashboard-dead-ends.png)
 
@@ -61,10 +101,24 @@ database from several devices, run `shinobi serve` on a server of your own
 - **Timeline.** Every write is recorded, and `link_commit` ties commits to
   tasks.
 - **Dashboard.** A web UI for all of the above: board, decisions, dead ends,
-  notes, plans, context, timeline, analytics.
+  notes, plans, context, sessions, timeline, analytics, the Learned page and
+  the Inbox. It installs as an app on a phone.
+- **Parallel agents.** `shinobi dispatch` and `shinobi swarm` run workers on
+  the task queue, each in its own git worktree. `ingest_findings` turns a list
+  of audit or linter findings into tasks and chains those on the same file,
+  so two agents never edit one file at once.
+- **Costs and summaries.** `shinobi cost ingest` reads Claude Code transcripts
+  and records the token cost per session; `shinobi digest` writes a weekly
+  Markdown summary, also to Telegram.
 - **Claude Code plugin.** Adds your rules at the start of every session and
   related dead ends as you prompt and edit, without the agent having to ask
   ([docs/claude-code-hooks.md](docs/claude-code-hooks.md)).
+- **One conversation for every tool.** Plugins make Shinobi a hub: every MCP
+  client, the Claude app included, sees a plugin's tools as its own, so you
+  run many services from one conversation without their interfaces and
+  sign-ins. The public catalog has plugins for music (MPD), AdGuard Home,
+  reminders, bodyweight training and a Minecraft world; `/mcp/home` offers
+  them without the development tools, for a phone.
 - **Plugins.** A single `.js` file adds your own tools, dashboard pages and
   scheduled jobs ([docs/plugins.md](docs/plugins.md)). You do not have to
   write it: tell your agent "make me a Shinobi plugin that …", look at what it
@@ -223,7 +277,9 @@ dashboard under Settings → Agent tokens, or with `shinobi token create <name>`
 on the server. It is shown once, works on `/mcp` and the Claude Code hook
 only, and can be revoked without touching the others. The dashboard token
 stays yours: it signs the browser in and is the only credential that can
-change settings or install plugins.
+change settings or install plugins. The Claude app (web, desktop, phone)
+connects to the same server through OAuth
+([Claude app](docs/remote-mcp.md#claude-app-claudeai-desktop-phone)).
 
 The full guide, with Docker Compose, a Cloudflare Tunnel, client
 configuration, upgrades and backups: [docs/remote-mcp.md](docs/remote-mcp.md).
