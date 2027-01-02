@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The README opens with both sides of Shinobi**: memory for agents, and one
+  conversation for every tool through plugins. It links a 57-second demo,
+  shows a real `check_dead_ends` answer, and names what it left out: parallel
+  agents with findings chained per file, token cost and the weekly digest,
+  the dashboard's sessions, Learned and Inbox pages and its install as a
+  phone app, and the Claude app connecting over OAuth.
+
 ## [0.24.2] — 2027-01-01
 
 ### Fixed
