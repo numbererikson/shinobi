@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { clsx } from 'clsx';
-import { Code, MoreHorizontal, Package, Search, Settings as SettingsIcon } from 'lucide-react';
+import { Code, Package, Settings as SettingsIcon } from 'lucide-react';
 import { PluginIcon } from './PluginIcon';
 import { listPluginPages, type PluginPageSummary } from '../lib/api';
-import { useDialog } from '../lib/useDialog';
 import { useModules } from '../lib/modules';
 
 interface App {
@@ -15,21 +14,15 @@ interface App {
   active: boolean;
 }
 
-/** One tile's width in the dock, gap included (w-11 + gap-2). */
-const TILE = 52;
-/** Below this width Plugins and Settings move from the dock into All apps. */
-const NARROW = 640;
-
 const DEVELOPMENT_PATHS = ['/projects', '/sessions', '/approvals', '/learned', '/conventions', '/unfiled'];
 
-function Tile({ app, size = 'dock' }: { app: App; size?: 'dock' | 'grid' }) {
+function Tile({ app }: { app: App }) {
   return (
     <span
       className={clsx(
-        'hud-hex grid place-items-center transition-transform',
-        size === 'dock' ? 'w-11 h-12' : 'w-12 h-[54px]',
+        'hud-hex grid place-items-center w-11 h-12 transition-transform',
         app.active
-          ? 'text-bg bg-gradient-to-br from-text via-accent to-accent-2 drop-shadow-[0_0_12px_rgb(var(--c-accent)/0.75)] -translate-y-1'
+          ? 'text-bg bg-gradient-to-br from-text via-accent to-accent-2 drop-shadow-[0_0_10px_rgb(var(--c-accent)/0.75)] -translate-y-1'
           : 'text-text bg-accent/10 hover:bg-accent/20',
       )}
     >
@@ -38,27 +31,26 @@ function Tile({ app, size = 'dock' }: { app: App; size?: 'dock' | 'grid' }) {
   );
 }
 
-function useWidth(): number {
-  const [w, setW] = useState(() => window.innerWidth);
-  useEffect(() => {
-    const on = () => setW(window.innerWidth);
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, []);
-  return w;
+function DockLink({ app }: { app: App }) {
+  return (
+    <Link to={app.to} title={app.label} aria-label={app.label} aria-current={app.active ? 'page' : undefined} data-active={app.active || undefined} className="shrink-0">
+      <Tile app={app} />
+    </Link>
+  );
 }
 
 /**
  * The apps at the bottom of every page: Development and every plugin page,
- * in the owner's order (Settings → Modules), then Plugins and Settings. As
- * many as the screen holds; the rest open from "All apps".
+ * in the owner's order (Settings → Modules), then Plugins and Settings. When
+ * they do not fit the screen the dock scrolls sideways, and its edges fade
+ * where more apps are waiting.
  */
 export function Dock() {
   const path = useLocation().pathname;
   const { developmentOn } = useModules();
   const [pages, setPages] = useState<PluginPageSummary[]>([]);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const width = useWidth();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
 
   useEffect(() => {
     let cancelled = false;
@@ -77,8 +69,6 @@ export function Dock() {
       window.removeEventListener('shinobi:modules-changed', load);
     };
   }, []);
-
-  useEffect(() => setSheetOpen(false), [path]);
 
   const apps: App[] = useMemo(() => {
     const list: App[] = [];
@@ -102,97 +92,49 @@ export function Dock() {
     { key: 'settings', to: '/settings', label: 'Settings', icon: <SettingsIcon className="w-[18px] h-[18px]" />, active: path === '/settings' },
   ];
 
-  const narrow = width < NARROW;
-  // What fits: the screen less the dock's padding, less Plugins and Settings and the divider when they stay in the dock.
-  const room = Math.max(2, Math.floor((width - 48 - (narrow ? 0 : 2 * TILE + 16)) / TILE));
-  const overflow = narrow || apps.length > room;
-  const shown = overflow ? apps.slice(0, Math.max(1, room - 1)) : apps;
+  // Which edges have apps beyond them: those edges fade.
+  const measure = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+  }, []);
+
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure, apps.length]);
+
+  // The open app stays in view, clear of the faded edges (scroll-px-7): scrolled to when the page changes.
+  useEffect(() => {
+    const active = scroller.current?.querySelector<HTMLElement>('[data-active]');
+    active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    measure();
+  }, [path, apps.length, measure]);
+
+  const fade = `linear-gradient(90deg, ${more.left ? 'transparent, #000 28px' : '#000, #000'}, ${more.right ? '#000 calc(100% - 28px), transparent' : '#000, #000'})`;
 
   return (
-    <>
-      <nav
-        aria-label="Apps"
-        className="fixed z-30 left-1/2 -translate-x-1/2 bottom-[calc(12px+env(safe-area-inset-bottom))] flex items-center gap-2 px-3 py-2 hud-cut bg-bg/70 backdrop-blur-xl shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.3),inset_0_1px_0_rgb(var(--c-accent)/0.35)]"
-      >
-        {shown.map((a) => (
-          <Link key={a.key} to={a.to} title={a.label} aria-label={a.label} aria-current={a.active ? 'page' : undefined}>
-            <Tile app={a} />
-          </Link>
-        ))}
-        {overflow && (
-          <button type="button" onClick={() => setSheetOpen(true)} title="All apps" aria-label="All apps" aria-haspopup="dialog">
-            <span className="hud-hex grid place-items-center w-11 h-12 text-accent bg-accent/20 hover:bg-accent/30">
-              <MoreHorizontal className="w-5 h-5" />
-            </span>
-          </button>
-        )}
-        {!narrow && (
-          <>
-            <span className="w-px h-8 bg-accent/25 mx-1" aria-hidden="true" />
-            {system.map((a) => (
-              <Link key={a.key} to={a.to} title={a.label} aria-label={a.label} aria-current={a.active ? 'page' : undefined}>
-                <Tile app={a} />
-              </Link>
-            ))}
-          </>
-        )}
-      </nav>
-      {sheetOpen && <AllApps apps={[...apps, ...system]} onClose={() => setSheetOpen(false)} />}
-    </>
-  );
-}
-
-/** Every app in the owner's order, with a search, over the page. */
-function AllApps({ apps, onClose }: { apps: App[]; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [q, setQ] = useState('');
-  useDialog(true, ref, onClose);
-  const needle = q.trim().toLowerCase();
-  const found = needle ? apps.filter((a) => a.label.toLowerCase().includes(needle)) : apps;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} aria-hidden="true" />
+    <nav
+      aria-label="Apps"
+      className="fixed z-30 left-1/2 -translate-x-1/2 bottom-[calc(12px+env(safe-area-inset-bottom))] max-w-[calc(100vw-24px)] hud-cut bg-bg/70 backdrop-blur-xl shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.3),inset_0_1px_0_rgb(var(--c-accent)/0.35)]"
+    >
       <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label="All apps"
-        tabIndex={-1}
-        className="hud relative w-full sm:w-[min(92vw,560px)] max-h-[85dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] focus:outline-none"
+        ref={scroller}
+        onScroll={measure}
+        className="flex items-center gap-2 px-3 pt-3 pb-2 overflow-x-auto overscroll-x-contain scrollbar-none scroll-px-7"
+        style={{ WebkitMaskImage: fade, maskImage: fade }}
       >
-        <div className="flex items-baseline mb-4">
-          <h2 className="hud-label text-sm">All apps</h2>
-          <span className="ml-auto font-label text-[10px] uppercase tracking-[0.2em] text-text-muted">{apps.length} · your order</span>
-        </div>
-        <label className="flex items-center gap-2 mb-5 px-3 py-2.5 bg-accent/5 shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.28)]">
-          <Search className="w-4 h-4 text-text-muted" />
-          <input
-            autoFocus
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Find an app…"
-            className="flex-1 bg-transparent text-sm text-text placeholder:text-text-dim focus:outline-none"
-          />
-        </label>
-        {found.length === 0 ? (
-          <p className="text-sm text-text-muted">No app by that name.</p>
-        ) : (
-          <ul className="grid grid-cols-4 gap-x-2 gap-y-5">
-            {found.map((a) => (
-              <li key={a.key}>
-                <Link to={a.to} onClick={onClose} className="flex flex-col items-center gap-2 text-center text-xs text-text hover:text-accent">
-                  <Tile app={a} size="grid" />
-                  <span className="leading-tight break-words max-w-full">{a.label}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-6 text-center font-label text-[10px] uppercase tracking-[0.2em] text-text-muted">
-          Order: <Link to="/settings" onClick={onClose} className="text-accent hover:underline">Settings → Modules</Link>
-        </p>
+        {apps.map((a) => (
+          <DockLink key={a.key} app={a} />
+        ))}
+        <span className="shrink-0 w-px h-8 bg-accent/25 mx-1" aria-hidden="true" />
+        {system.map((a) => (
+          <DockLink key={a.key} app={a} />
+        ))}
       </div>
-    </div>
+    </nav>
   );
 }

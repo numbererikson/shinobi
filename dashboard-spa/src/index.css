@@ -180,10 +180,13 @@
   .hud-hex {
     clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   }
+  /* One line; never wider than its row: a long name inside truncates (give it `truncate min-w-0`). */
   .hud-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
+    max-width: 100%;
+    min-width: 0;
     white-space: nowrap;
     font-family: theme('fontFamily.label');
     text-transform: uppercase;

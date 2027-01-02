@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.1] — 2027-01-02
+
+### Fixed
+
+- **A long project name no longer widens the page on a phone.** The chips
+  under the greeting on Today stay on one line and shorten a long name with
+  an ellipsis (the whole name is in the tooltip), instead of pushing the
+  page sideways.
+- **The dock scrolls sideways.** When the apps do not fit the screen, the
+  dock scrolls left and right with every app, Plugins and Settings included,
+  and its edges fade where more apps are waiting; the open app is scrolled
+  into view. The **⋯ All apps** button and its sheet are gone.
+
 ## [0.27.0] — 2027-01-02
 
 ### Added
