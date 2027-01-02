@@ -14,7 +14,7 @@
 # Upstream rebuilds node:24-slim often; an unpinned tag changes every layer of
 # our image and turns each upgrade into a full ~120 MB pull. Dependabot
 # proposes digest bumps (security fixes) as their own PRs.
-FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -33,7 +33,7 @@ RUN npx tsc && npm run build:spa
 # "version" in package.json and package-lock.json; copied as they are, that
 # alone rebuilt node_modules and made every server download it again. With
 # the version blanked the copy is identical until a dependency really changes.
-FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS manifests
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS manifests
 WORKDIR /m
 COPY package.json package-lock.json ./
 RUN node -e "const fs = require('fs'); \
@@ -49,7 +49,7 @@ RUN node -e "const fs = require('fs'); \
 # same digest between releases, so an upgrade downloads just the new app code
 # instead of all of node_modules. docker-build checks it within one build;
 # the release workflow reports what each upgrade really downloads.
-FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS prod-deps
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS prod-deps
 WORKDIR /app
 COPY --from=manifests /m/package.json /m/package-lock.json ./
 # The built-in embedding provider (optional @huggingface/transformers) ships
@@ -62,7 +62,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
   && find node_modules/onnxruntime-node/bin -mindepth 3 -maxdepth 3 ! -name "$ARCH" -exec rm -rf {} + \
   && rm -rf node_modules/onnxruntime-web
 
-FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 ENV NODE_ENV=production \
     SHINOBI_CONFIG_DIR=/data \
     SHINOBI_DB_PATH=/data/shinobi.db \
