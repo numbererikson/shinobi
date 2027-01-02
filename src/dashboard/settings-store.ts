@@ -9,7 +9,7 @@ export interface SettingSpec {
   key: string;
   label: string;
   description: string;
-  group: 'storage' | 'dashboard' | 'embedding' | 'llm' | 'sync' | 'push' | 'github' | 'telemetry' | 'digest';
+  group: 'storage' | 'dashboard' | 'embedding' | 'sync' | 'push' | 'github' | 'telemetry' | 'digest';
   secret?: boolean;
   enumValues?: string[];
   placeholder?: string;
@@ -30,14 +30,9 @@ export const KNOWN_SETTINGS: SettingSpec[] = [
   { key: 'SHINOBI_EMBED_MODEL', label: 'Embed model', description: 'Override the provider default model (local: Xenova/paraphrase-multilingual-MiniLM-L12-v2). Changing it re-embeds existing rows in the background.', group: 'embedding', placeholder: 'text-embedding-3-small', requiresRestart: true },
   { key: 'SHINOBI_EMBED_DIMS', label: 'Embed dimensions', description: 'Vector size of a custom model (only with SHINOBI_EMBED_MODEL).', group: 'embedding', requiresRestart: true },
   { key: 'SHINOBI_MODELS_DIR', label: 'Models dir', description: 'Where the built-in provider keeps downloaded models (default: <config dir>/models).', group: 'embedding', requiresRestart: true },
-  { key: 'SHINOBI_OLLAMA_URL', label: 'Ollama base URL', description: 'Used by embedding + LLM providers when provider=ollama.', group: 'embedding', placeholder: 'http://localhost:11434' },
-  // llm (extraction + summarization)
-  { key: 'SHINOBI_LLM_PROVIDER', label: 'LLM provider', description: 'Which LLM to use for extract_decisions + compress_session_summary.', group: 'llm', enumValues: ['auto', 'groq', 'openai', 'ollama', 'none'] },
-  { key: 'SHINOBI_LLM_API_KEY', label: 'LLM API key', description: 'Override LLM API key. Falls back to GROQ_API_KEY / OPENAI_API_KEY.', group: 'llm', secret: true },
-  { key: 'SHINOBI_LLM_MODEL', label: 'LLM model', description: 'Override default model.', group: 'llm', placeholder: 'llama-3.3-70b-versatile' },
+  { key: 'SHINOBI_OLLAMA_URL', label: 'Ollama base URL', description: 'Address of the Ollama server the embedding provider uses when provider=ollama.', group: 'embedding', placeholder: 'http://localhost:11434' },
   // canonical keys (shared with other tools)
-  { key: 'GROQ_API_KEY', label: 'Groq API key', description: 'Canonical Groq key (free tier). Used by LLM extractor when no SHINOBI_LLM_API_KEY set.', group: 'llm', secret: true },
-  { key: 'OPENAI_API_KEY', label: 'OpenAI API key', description: 'Canonical OpenAI key. Used by embedding + LLM as fallback.', group: 'llm', secret: true },
+  { key: 'OPENAI_API_KEY', label: 'OpenAI API key', description: 'Canonical OpenAI key. Embedding fallback.', group: 'embedding', secret: true },
   { key: 'VOYAGE_API_KEY', label: 'Voyage API key', description: 'Canonical Voyage key (free tier). Embedding fallback.', group: 'embedding', secret: true },
   // web push (auto-generated on first /api/push/vapid-key call)
   { key: 'SHINOBI_VAPID_PUBLIC_KEY', label: 'VAPID public key', description: 'Web Push public key. Auto-generated on first push subscription.', group: 'push' },

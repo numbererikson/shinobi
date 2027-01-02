@@ -3,7 +3,7 @@ import { ApiError, getUnfiled, getUnfiledCount } from './api';
 
 const CHANGED = 'shinobi:unfiled-changed';
 
-/** Tell the sidebar that an unfiled note or task was just added (a voice note saved without a project). */
+/** Tell the sidebar that the unfiled notes and tasks changed (one was just given a project). */
 export function notifyUnfiledChanged(): void {
   window.dispatchEvent(new Event(CHANGED));
 }

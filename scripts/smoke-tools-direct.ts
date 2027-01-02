@@ -289,15 +289,8 @@ const closeout = (await call('session_closeout', {
   decisions: Array<{ id: number }>;
   dead_ends: Array<{ id: number }>;
   next_tasks: Array<{ id: number }>;
-  compressed_summary: { provider: string } | null;
-  summary_skip_reason: string | null;
-  summary_fallback_persisted: boolean;
 };
-console.log(
-  'closeout note:', closeout.note.id,
-  'next tasks:', closeout.next_tasks.length,
-  'summary:', closeout.compressed_summary ? closeout.compressed_summary.provider : `skipped (${closeout.summary_skip_reason})`,
-);
+console.log('closeout note:', closeout.note.id, 'next tasks:', closeout.next_tasks.length);
 if (
   closeout.completed_tasks.length !== 1 ||
   closeout.decisions.length !== 1 ||
@@ -306,24 +299,9 @@ if (
 ) {
   throw new Error('session_closeout did not create expected records');
 }
-if ((closeout.compressed_summary === null) === (closeout.summary_skip_reason === null)) {
-  throw new Error('session_closeout must report either a compressed summary or a skip reason');
-}
-const afterCloseout = (await call('get_project', { project_id: created.id })) as {
-  recent_summary_md: string | null;
-  recent_summary_provider: string | null;
-};
-if (!afterCloseout.recent_summary_md) {
-  throw new Error('recent_summary_md must be populated after closeout (LLM or agent fallback)');
-}
-if (closeout.summary_skip_reason !== null) {
-  if (
-    closeout.summary_fallback_persisted !== true ||
-    afterCloseout.recent_summary_md !== 'Smoke session closeout summary' ||
-    afterCloseout.recent_summary_provider !== 'agent:closeout'
-  ) {
-    throw new Error('without an LLM provider, closeout must persist the agent summary as recent_summary_md');
-  }
+const afterCloseout = (await call('get_project', { project_id: created.id })) as { recent_summary_md: string | null };
+if (afterCloseout.recent_summary_md !== 'Smoke session closeout summary') {
+  throw new Error('closeout must store the agent summary as recent_summary_md');
 }
 
 SECTION('ingest_findings → subtask graph');

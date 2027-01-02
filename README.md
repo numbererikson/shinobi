@@ -325,7 +325,7 @@ for example `claude -p "$SHINOBI_TASK_PROMPT"`; the task is passed in
 `SHINOBI_TASK_ID`, `SHINOBI_TASK_TITLE` and `SHINOBI_TASK_PROMPT`. Without
 that variable they only print what they would run.
 
-## MCP tools (49)
+## MCP tools (47)
 
 | Group | Tools |
 |---|---|
@@ -339,7 +339,6 @@ that variable they only print what they would run.
 | Recall | recall |
 | Timeline | history, link_commit |
 | Workflow | agent_bootstrap, session_closeout, file_context |
-| Extraction | extract_decisions, compress_session_summary |
 | Approvals | request_approval |
 | Findings | ingest_findings |
 | Plugins | propose_plugin |

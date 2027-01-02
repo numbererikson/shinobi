@@ -65,8 +65,8 @@ export function Drafts() {
 
       {drafts.length === 0 ? (
         <div className="bg-panel border border-dashed border-border rounded p-6 text-center text-text-muted">
-          No drafts yet. They appear when an agent proposes decisions at the end of a session (<code>session_closeout</code>), or when{' '}
-          <code>extract_decisions</code> reads a transcript, and the next session on this project checks each against the code. The{' '}
+          No drafts yet. They appear when an agent proposes decisions at the end of a session (<code>session_closeout</code>), and the
+          next session on this project checks each against the code. The{' '}
           <Link to="/learned" className="text-accent underline">Learned</Link> page lists what waits from every project.
         </div>
       ) : (
@@ -79,8 +79,7 @@ export function Drafts() {
                 <th className="font-medium pb-2 pr-3">Summary + Rationale</th>
                 <th className="font-medium pb-2 pr-3 w-32">Files</th>
                 <th className="font-medium pb-2 pr-3 w-44">Action</th>
-                <th className="font-medium pb-2 pr-3 w-20">Created</th>
-                <th className="font-medium pb-2">Extractor</th>
+                <th className="font-medium pb-2 w-20">Created</th>
               </tr>
             </thead>
             <tbody>
@@ -110,8 +109,7 @@ export function Drafts() {
                       <Badge className="bg-danger text-white">rejected</Badge>
                     )}
                   </td>
-                  <td className="py-3 pr-3 text-text-muted text-xs">{timeSince(d.created_at)}</td>
-                  <td className="py-3 text-text-subtle text-[10px] font-mono">{d.extractor_model ?? ''}</td>
+                  <td className="py-3 text-text-muted text-xs">{timeSince(d.created_at)}</td>
                 </tr>
               ))}
             </tbody>

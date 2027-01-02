@@ -39,11 +39,6 @@ export function Kanban() {
         <div className="bg-panel border border-border border-l-4 border-l-accent rounded-md p-4 mb-6">
           <div className="text-[11px] uppercase tracking-wider text-text-muted mb-2">
             Recent session summary
-            {project.recent_summary_provider && (
-              <span className="text-text-subtle normal-case ml-2 tracking-normal">
-                via {project.recent_summary_provider}
-              </span>
-            )}
           </div>
           <div className="text-sm text-text whitespace-pre-wrap leading-relaxed">
             {project.recent_summary_md}

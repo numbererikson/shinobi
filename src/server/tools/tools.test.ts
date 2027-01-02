@@ -114,7 +114,7 @@ describe('agent_bootstrap / session_closeout', () => {
     await expect(call('agent_bootstrap', { project_id: other.id, task_id: t1.id })).rejects.toThrow(/does not belong to project/);
     await expect(call('agent_bootstrap', { project_id: 999999 })).rejects.toThrow(/project not found/);
 
-    const close = await call<{ summary_fallback_persisted: boolean; completed_tasks: { id: number; status: string }[]; next_tasks: { title: string }[] }>(
+    const close = await call<{ completed_tasks: { id: number; status: string }[]; next_tasks: { title: string }[] }>(
       'session_closeout',
       {
         project_id: p.id,
@@ -125,17 +125,16 @@ describe('agent_bootstrap / session_closeout', () => {
         next_tasks: [{ title: 'Follow-up task' }],
       },
     );
-    expect(close.summary_fallback_persisted).toBe(true);
     expect(close.completed_tasks.map((t) => t.status)).toEqual(['done']);
     expect(close.next_tasks.map((t) => t.title)).toEqual(['Follow-up task']);
 
-    const after = await call<{ summary_stale: boolean; recent_summary: { md: string; provider: string } | null; task: { title: string } | null }>('agent_bootstrap', {
+    const after = await call<{ summary_stale: boolean; recent_summary: { md: string; generated_at: string } | null; task: { title: string } | null }>('agent_bootstrap', {
       project_id: p.id,
       query: 'poll the API every second',
     });
     expect(after.summary_stale).toBe(false);
+    expect(Object.keys(after.recent_summary ?? {})).toEqual(['md', 'generated_at']);
     expect(after.recent_summary?.md).toBe('Did the first task; second is next.');
-    expect(after.recent_summary?.provider).toBe('agent:closeout');
   });
 
   it('file_context returns annotations and refuses an empty file list', async () => {

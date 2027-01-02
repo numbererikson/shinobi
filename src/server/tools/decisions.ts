@@ -115,7 +115,7 @@ export const decisionTools: ShinobiTool[] = [
   {
     name: 'review_proposed_decision',
     description:
-      'Review decisions that were proposed and nobody confirmed: by an agent at session_closeout (proposed_decisions), or read from a transcript or a voice note. ' +
+      'Review decisions an agent proposed at session_closeout (proposed_decisions) and nobody confirmed. ' +
       'agent_bootstrap hands over those of its project. Check each against the code, the git history and the project\'s decisions. ' +
       'action list: those waiting (optionally for one project). keep: it holds and a later session should know it; it becomes a decision (pass a clearer summary, rationale or kind if needed). ' +
       'forget: a duplicate of a decision or a rule, trivia, or what the code contradicts. Pass reason with keep and forget: it goes to the project timeline. ' +

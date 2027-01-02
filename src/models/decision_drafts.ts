@@ -24,8 +24,6 @@ export interface DecisionDraftRow {
   status: DraftStatus;
   approved_decision_id: number | null;
   source: string;
-  extractor_model: string | null;
-  source_text_hash: string | null;
   created_at: string;
   processed_at: string | null;
 }
@@ -49,9 +47,8 @@ export interface CreateDraftInput {
   rationale: string;
   alternatives_considered?: string | null;
   files_touched?: string[] | null;
-  source?: string;
-  extractor_model?: string | null;
-  source_text_hash?: string | null;
+  /** Who proposed it: 'closeout' for session_closeout's proposed_decisions. */
+  source: string;
 }
 
 export function createDraft(input: CreateDraftInput): DecisionDraft {
@@ -59,8 +56,8 @@ export function createDraft(input: CreateDraftInput): DecisionDraft {
     .prepare(
       `INSERT INTO decision_drafts
         (project_id, session_id, kind, summary, rationale, alternatives_considered,
-         files_touched, source, extractor_model, source_text_hash)
-       VALUES (?, ?, COALESCE(?, 'other'), ?, ?, ?, ?, COALESCE(?, 'extraction'), ?, ?)`,
+         files_touched, source)
+       VALUES (?, ?, COALESCE(?, 'other'), ?, ?, ?, ?, ?)`,
     )
     .run(
       input.project_id,
@@ -70,9 +67,7 @@ export function createDraft(input: CreateDraftInput): DecisionDraft {
       input.rationale,
       input.alternatives_considered ?? null,
       stringifyOrNull(normalizeFilesTouched(input.files_touched)),
-      input.source ?? null,
-      input.extractor_model ?? null,
-      input.source_text_hash ?? null,
+      input.source,
     );
   const draft = getDraft(Number(result.lastInsertRowid));
   if (!draft) throw new Error('createDraft: lookup after insert returned null');

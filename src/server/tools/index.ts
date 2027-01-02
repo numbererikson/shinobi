@@ -2,7 +2,6 @@ import { approvalTools } from './approval.js';
 import { contextTools } from './context.js';
 import { deadEndTools } from './dead_ends.js';
 import { decisionTools } from './decisions.js';
-import { extractionTools } from './extraction.js';
 import { findingsTools } from './findings.js';
 import { gitTools } from './git.js';
 import { historyTools } from './history.js';
@@ -36,7 +35,6 @@ export function registerBuiltins(): void {
     ...recallTools,
     ...historyTools,
     ...gitTools,
-    ...extractionTools,
     ...workflowTools,
     ...approvalTools,
     ...notifyTools,

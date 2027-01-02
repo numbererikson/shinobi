@@ -45,7 +45,7 @@ shinobi/
 │       ├── brief/brief.ts        the morning brief
 │       ├── dispatch/             the dispatch loop, workers, git worktrees for swarm
 │       ├── modules.ts            switching the development tools and each plugin on or off
-│       └── cost/, digest/, extraction/, findings/, llm/, telemetry/, transcription/
+│       └── cost/, digest/, findings/, telemetry/
 ├── dashboard-spa/                the dashboard: React, Vite, Tailwind; built into dist/dashboard-spa
 ├── claude-plugin/                the Claude Code plugin: MCP server entry and hook script
 ├── .claude-plugin/               marketplace manifest that points at claude-plugin/
@@ -74,7 +74,7 @@ session and a server work on the same file at the same time.
 MCP client ──stdio──▶ shinobi mcp                    MCP client ──HTTPS──▶ proxy ──▶ shinobi serve
                        │                                                            │
                        ├─ applyPendingMigrations()                                  ├─ (once, at start) same three steps
-                       ├─ registerBuiltins()        48 tools                        │
+                       ├─ registerBuiltins()        47 tools                        │
                        ├─ loadDiscoveredPlugins()   files in the plugins directory  └─ POST /mcp → new Server + transport
                        │                                                                           per request (stateless)
                        └─ ListTools → tools of enabled modules

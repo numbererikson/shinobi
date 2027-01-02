@@ -9,10 +9,9 @@ import { countDraftsByStatus, createDraft, DRAFT_TTL_DAYS, listDrafts } from '..
 import { decisionsForFile, listDecisions, logDecision, type DecisionKind } from '../../models/decisions.js';
 import { addNote } from '../../models/notes.js';
 import { getLatestPlan, listPlanVersions, savePlan } from '../../models/plans.js';
-import { getProject } from '../../models/projects.js';
+import { getProject, setRecentSummary } from '../../models/projects.js';
 import { bulkCreateSubtasks, claimSubtask, completeSubtask, getSubtask, nextTask, type CreateSubtaskInput } from '../../models/subtasks.js';
 import { embedText, updateRowEmbedding } from '../../services/embedding/store.js';
-import { persistSummary, summarizeProject } from '../../services/extraction/session-summarizer.js';
 import { getBoolean, getNumber, getNumberArray, getString, getStringArray, requireNumber, requireString } from './args.js';
 import type { ShinobiTool } from './types.js';
 
@@ -149,12 +148,11 @@ export const workflowTools: ShinobiTool[] = [
           ? {
               md: project.recent_summary_md,
               generated_at: project.recent_summary_at,
-              provider: project.recent_summary_provider,
             }
           : null,
         summary_stale: summaryStale,
         summary_stale_hint: summaryStale
-          ? 'recent_summary is missing or older than the latest project activity. session_closeout refreshes it on every closeout (LLM-compressed when SHINOBI_LLM_PROVIDER is configured, otherwise from the agent-authored summary); rely on recent_activity and open_decisions until then.'
+          ? 'recent_summary is missing or older than the latest project activity. session_closeout stores the summary the agent wrote on every closeout; rely on recent_activity and open_decisions until then.'
           : null,
         // Rules that hold in every project; context.conventions adds this project's own.
         global_conventions: getGlobalConventions().conventions,
@@ -466,41 +464,8 @@ export const workflowTools: ShinobiTool[] = [
         });
       }
 
-      // Best-effort summary compression on closeout. Never blocks closeout.
-      let compressed: { provider: string; model: string; chars: number } | null = null;
-      let summarySkipReason: string | null = null;
-      let summaryFallbackPersisted = false;
-      try {
-        const summaryResult = await summarizeProject({ projectId });
-        persistSummary(projectId, summaryResult.summary, `${summaryResult.provider}:${summaryResult.model}`);
-        compressed = {
-          provider: summaryResult.provider,
-          model: summaryResult.model,
-          chars: summaryResult.summary.length,
-        };
-        recordActivity({
-          project_id: projectId,
-          session_id: sessionId,
-          action_type: 'compress_session_summary',
-          action_details: `auto via session_closeout (${compressed.chars} chars, ${compressed.provider}:${compressed.model})`,
-          entity_type: 'project',
-          entity_id: projectId,
-        });
-      } catch (err) {
-        // LLM unconfigured or transient failure — surface why but don't fail closeout.
-        summarySkipReason = err instanceof Error ? err.message : String(err);
-        process.stderr.write(`session_closeout: summary skipped: ${summarySkipReason}\n`);
-        // The calling agent is an LLM too: persist its own session summary so
-        // the brain never goes stale just because the server has no LLM key.
-        try {
-          persistSummary(projectId, summary, 'agent:closeout');
-          summaryFallbackPersisted = true;
-        } catch (persistErr) {
-          process.stderr.write(
-            `session_closeout: fallback summary persist failed: ${persistErr instanceof Error ? persistErr.message : String(persistErr)}\n`,
-          );
-        }
-      }
+      // The summary the agent wrote is what agent_bootstrap opens the next session with.
+      setRecentSummary(projectId, summary);
 
       return {
         project,
@@ -513,9 +478,6 @@ export const workflowTools: ShinobiTool[] = [
         proposed_decisions: proposed,
         next_tasks: nextTasks,
         plan,
-        compressed_summary: compressed,
-        summary_skip_reason: summarySkipReason,
-        summary_fallback_persisted: summaryFallbackPersisted,
       };
     },
   },

@@ -292,7 +292,7 @@ export interface SettingSpec {
   key: string;
   label: string;
   description: string;
-  /** Section the setting is listed under, e.g. "storage", "dashboard", "llm". */
+  /** Section the setting is listed under, e.g. "storage", "dashboard", "embedding". */
   group: string;
   secret?: boolean;
   enumValues?: string[];
