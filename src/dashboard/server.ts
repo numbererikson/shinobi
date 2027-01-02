@@ -66,7 +66,7 @@ import {
 } from '../services/plugins/files.js';
 import { pluginNameOf } from '../services/plugins/discovery.js';
 import { declaredSettings, describeSettings, saveSettings } from '../services/plugins/settings.js';
-import { DEVELOPMENT, knownModuleIds, listModules, moduleOfTool, setModuleEnabled } from '../services/modules.js';
+import { DEVELOPMENT, knownModuleIds, listModules, moduleOfTool, setModuleEnabled, setModuleOrder } from '../services/modules.js';
 import { allTools } from '../server/tools/registry.js';
 import {
   flushTelemetry,
@@ -823,6 +823,26 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     }
     if (!knownModuleIds().includes(body.id)) return c.json({ ok: false, error: 'unknown module' }, 404);
     setModuleEnabled(body.id, body.enabled);
+    return c.json({ ok: true, modules: listModules(allTools().filter((t) => moduleOfTool(t.name) === DEVELOPMENT).length) });
+  });
+
+  // The owner's order of the apps: every plugin module id, first to last.
+  app.post('/api/modules/order', async (c) => {
+    let body: { ids?: unknown };
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'invalid JSON body' }, 400);
+    }
+    const plugins = knownModuleIds().filter((id) => id !== DEVELOPMENT);
+    const ids = body.ids;
+    if (!Array.isArray(ids) || !ids.every((id): id is string => typeof id === 'string')) {
+      return c.json({ ok: false, error: 'ids (a list of module ids) required' }, 400);
+    }
+    if (new Set(ids).size !== ids.length || ids.some((id) => !plugins.includes(id))) {
+      return c.json({ ok: false, error: 'each id must be a loaded plugin module, once' }, 400);
+    }
+    setModuleOrder(ids);
     return c.json({ ok: true, modules: listModules(allTools().filter((t) => moduleOfTool(t.name) === DEVELOPMENT).length) });
   });
 

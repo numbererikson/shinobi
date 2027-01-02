@@ -10,7 +10,7 @@ import { stderr } from 'node:process';
 import { readEnvFile } from '../../dashboard/settings-store.js';
 import { parseCron, type CronMatcher } from '../../lib/cron.js';
 import { systemStatus } from '../../server/tools/system.js';
-import { isModuleEnabled, moduleDisplayName } from '../modules.js';
+import { isModuleEnabled, moduleName } from '../modules.js';
 import type { ShinobiApi } from '../plugins/api.js';
 import { withTimeout } from '../plugins/invoke.js';
 import { sendPushSafe, type SafePushResult } from '../push/web-push.js';
@@ -127,7 +127,7 @@ export async function composeBrief(now = new Date()): Promise<Brief> {
 
   for (const s of await renderBriefSections()) {
     if (s.error !== null) stderr.write(`brief: section ${s.plugin}:${s.id} failed: ${s.error}\n`);
-    lines.push(...(s.error === null ? s.lines : [`(${moduleDisplayName(s.plugin)}: not available)`]));
+    lines.push(...(s.error === null ? s.lines : [`(${moduleName(s.plugin)}: not available)`]));
   }
 
   const { github, disk } = status.backups;

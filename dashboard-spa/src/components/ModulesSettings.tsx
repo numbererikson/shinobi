@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { Blocks } from 'lucide-react';
-import { errorMessage, setModuleEnabled, type ModuleInfo } from '../lib/api';
+import { Blocks, ChevronDown, ChevronUp } from 'lucide-react';
+import { errorMessage, setModuleEnabled, setModuleOrder, type ModuleInfo } from '../lib/api';
 import { notifyModulesChanged, useModules } from '../lib/modules';
 
-/** Switch modules on/off: Development and every plugin, each on its own. */
+/**
+ * Switch modules on/off (Development and every plugin, each on its own) and
+ * set the order of the apps: the arrows move a plugin, and the sidebar follows.
+ */
 export function ModulesSettings() {
   const { modules } = useModules();
   const [busy, setBusy] = useState<string | null>(null);
@@ -23,14 +26,33 @@ export function ModulesSettings() {
     }
   }
 
+  async function move(m: ModuleInfo, by: -1 | 1) {
+    const order = (modules ?? []).filter((x) => x.kind === 'plugin').map((x) => x.id);
+    const from = order.indexOf(m.id);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    [order[from], order[to]] = [order[to]!, order[from]!];
+    setBusy(m.id);
+    setError(null);
+    try {
+      await setModuleOrder(order);
+      notifyModulesChanged();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   if (!modules) return null;
+  const plugins = modules.filter((x) => x.kind === 'plugin');
   return (
     <section className="mb-8">
       <h2 className="text-sm uppercase tracking-wider text-text-muted mb-1 flex items-center gap-2">
         <Blocks className="w-3.5 h-3.5" /> Modules
       </h2>
       <p className="text-xs text-text-muted mb-3">
-        Each module is independent. A switched-off module&apos;s tools are hidden from Claude (start a new chat to see the change) and its pages leave the sidebar. Nothing is deleted.
+        Each module is independent. A switched-off module&apos;s tools are hidden from Claude (start a new chat to see the change) and its pages leave the sidebar. Nothing is deleted. The arrows set the order of the apps in the sidebar.
       </p>
       {error && <div className="text-danger text-sm mb-2">{error}</div>}
       <ul className="border border-border rounded divide-y divide-border">
@@ -48,6 +70,30 @@ export function ModulesSettings() {
                 {m.error && <span className="text-danger"> · {m.error}</span>}
               </div>
             </div>
+            {m.kind === 'plugin' && (
+              <div className="flex flex-shrink-0">
+                <button
+                  type="button"
+                  aria-label={`Move ${m.name} up`}
+                  title="Move up"
+                  disabled={busy !== null || plugins[0]?.id === m.id}
+                  onClick={() => void move(m, -1)}
+                  className="p-1 rounded text-text-muted hover:text-text hover:bg-border-2 disabled:opacity-30 disabled:hover:bg-transparent"
+                >
+                  <ChevronUp className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Move ${m.name} down`}
+                  title="Move down"
+                  disabled={busy !== null || plugins[plugins.length - 1]?.id === m.id}
+                  onClick={() => void move(m, 1)}
+                  className="p-1 rounded text-text-muted hover:text-text hover:bg-border-2 disabled:opacity-30 disabled:hover:bg-transparent"
+                >
+                  <ChevronDown className="w-4 h-4" />
+                </button>
+              </div>
+            )}
             <button
               role="switch"
               aria-checked={m.enabled}

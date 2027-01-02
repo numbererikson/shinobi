@@ -73,7 +73,7 @@ export function runInit(options: InitOptions = {}): InitResult {
 
   const envPath = join(dir, '.env');
   let envCreated = false;
-  // Never overwritten, not even with --force: the dashboard keeps API keys here.
+  // Never overwritten, not even with --force: the dashboard keeps tokens here.
   if (!existsSync(envPath)) {
     writeFileSync(envPath, ENV_TEMPLATE, 'utf-8');
     envCreated = true;

@@ -1,22 +1,22 @@
+import { stderr } from 'node:process';
 import { detectAvailableProvider, logDetection } from './detect.js';
 import { LocalEmbeddingProvider, localPackageAvailable } from './local.js';
 import { OllamaEmbeddingProvider } from './ollama.js';
-import { OpenAIEmbeddingProvider } from './openai.js';
-import { VoyageEmbeddingProvider } from './voyage.js';
 import type { ConcreteProviderKind, EmbeddingProvider, EmbeddingProviderKind } from './types.js';
 
-const VALID: ReadonlyArray<EmbeddingProviderKind> = ['local', 'openai', 'voyage', 'ollama', 'auto', 'none'];
+const VALID: ReadonlyArray<EmbeddingProviderKind> = ['local', 'ollama', 'auto', 'none'];
 
 function readEnvKind(): EmbeddingProviderKind {
   const raw = (process.env['SHINOBI_EMBED_PROVIDER'] ?? 'auto').toLowerCase();
   if ((VALID as readonly string[]).includes(raw)) {
     return raw as EmbeddingProviderKind;
   }
+  // A value that names no provider (a removed one included) is reported and read as auto.
+  stderr.write(`shinobi embed: SHINOBI_EMBED_PROVIDER=${raw} is not a provider (local, ollama, auto, none); using auto\n`);
   return 'auto';
 }
 
 function instantiate(kind: ConcreteProviderKind): EmbeddingProvider | null {
-  const explicitKey = process.env['SHINOBI_EMBED_API_KEY'];
   const sharedModel = process.env['SHINOBI_EMBED_MODEL'];
   const sharedDims = Number(process.env['SHINOBI_EMBED_DIMS']);
   const dimsValid = Number.isFinite(sharedDims) && sharedDims > 0;
@@ -27,22 +27,6 @@ function instantiate(kind: ConcreteProviderKind): EmbeddingProvider | null {
     if (sharedModel) opts.model = sharedModel;
     if (dimsValid) opts.dimensions = sharedDims;
     return new LocalEmbeddingProvider(opts);
-  }
-  if (kind === 'openai') {
-    const apiKey = explicitKey ?? process.env['OPENAI_API_KEY'];
-    if (!apiKey) return null;
-    const opts: { apiKey: string; model?: string; dimensions?: number } = { apiKey };
-    if (sharedModel) opts.model = sharedModel;
-    if (dimsValid) opts.dimensions = sharedDims;
-    return new OpenAIEmbeddingProvider(opts);
-  }
-  if (kind === 'voyage') {
-    const apiKey = explicitKey ?? process.env['VOYAGE_API_KEY'];
-    if (!apiKey) return null;
-    const opts: { apiKey: string; model?: string; dimensions?: number } = { apiKey };
-    if (sharedModel) opts.model = sharedModel;
-    if (dimsValid) opts.dimensions = sharedDims;
-    return new VoyageEmbeddingProvider(opts);
   }
   if (kind === 'ollama') {
     const opts: { model?: string; baseUrl?: string; dimensions?: number } = {};
@@ -70,14 +54,14 @@ async function resolveUncached(): Promise<EmbeddingProvider | null> {
 // provider holds a loaded model, so neither should repeat on every call. The
 // key holds the settings that pick the provider; changing one (tests, or a
 // restart after the Settings page) resolves again.
-const ENV_KEYS = ['SHINOBI_EMBED_PROVIDER', 'SHINOBI_EMBED_MODEL', 'SHINOBI_EMBED_DIMS', 'SHINOBI_EMBED_API_KEY', 'SHINOBI_OLLAMA_URL', 'OPENAI_API_KEY', 'VOYAGE_API_KEY'] as const;
+const ENV_KEYS = ['SHINOBI_EMBED_PROVIDER', 'SHINOBI_EMBED_MODEL', 'SHINOBI_EMBED_DIMS', 'SHINOBI_OLLAMA_URL'] as const;
 let cache: { key: string; provider: Promise<EmbeddingProvider | null> } | null = null;
 
 /**
  * The embedding provider for this process, or null when semantic search is
- * off. SHINOBI_EMBED_PROVIDER picks one (local, ollama, openai, voyage, none);
- * 'auto' (the default) detects in this order: ollama → local → voyage →
- * openai → none.
+ * off. SHINOBI_EMBED_PROVIDER picks one (local, ollama, none); 'auto' (the
+ * default) takes Ollama when it serves nomic-embed-text, else the built-in
+ * model, else none. Nothing is sent to a third party.
  */
 export function resolveEmbeddingProvider(): Promise<EmbeddingProvider | null> {
   const key = ENV_KEYS.map((k) => process.env[k] ?? '').join('\u0000');

@@ -52,7 +52,7 @@ Not in scope:
 
 Shinobi is built for **one owner**. It stores what agents and the owner
 write (tasks, decisions, dead ends, notes, plans, plugin data) in one SQLite
-database, and its settings, which can include API keys, in a file next to it.
+database, and its settings, which can include tokens (GitHub, Telegram, push), in a file next to it.
 
 ### Local mode
 

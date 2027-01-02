@@ -35,7 +35,7 @@ them. A change to these on the Settings page applies without a restart:
 | Push notifications | `SHINOBI_VAPID_PUBLIC_KEY`, `SHINOBI_VAPID_PRIVATE_KEY`, `SHINOBI_VAPID_SUBJECT` |
 | Weekly digest | `SHINOBI_DIGEST_AUTO`, `SHINOBI_TELEGRAM_BOT_TOKEN`, `SHINOBI_TELEGRAM_CHAT_ID` |
 | Telemetry | `SHINOBI_TELEMETRY` (read once per process), `SHINOBI_TELEMETRY_ENDPOINT` |
-| Embedding auto-detection | `SHINOBI_OLLAMA_URL`, `SHINOBI_EMBED_API_KEY`, `OPENAI_API_KEY`, `VOYAGE_API_KEY` (only for deciding what `auto` picks) |
+| Embedding auto-detection | `SHINOBI_OLLAMA_URL` (only for deciding what `auto` picks) |
 
 `SHINOBI_CONFIG_DIR` decides where the settings file is, so set it in the
 process environment, not in the file.
@@ -272,10 +272,9 @@ Shinobi uses word search. Details: [embedding-providers.md](embedding-providers.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SHINOBI_EMBED_PROVIDER` | `auto` | `auto` (the first available of ollama → local → voyage → openai), `local`, `ollama`, `openai`, `voyage`, `none`. |
-| `SHINOBI_EMBED_MODEL` | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (local), `nomic-embed-text` (ollama), `text-embedding-3-small` (openai), `voyage-3-lite` (voyage) | Model name. |
-| `SHINOBI_EMBED_DIMS` | `384` (local), `768` (ollama), `1536` (openai), `512` (voyage) | Vector size of a custom model. |
-| `SHINOBI_EMBED_API_KEY` | `OPENAI_API_KEY` or `VOYAGE_API_KEY` | Key for the `openai` or `voyage` provider. |
+| `SHINOBI_EMBED_PROVIDER` | `auto` | `auto` (Ollama when it serves `nomic-embed-text`, else the built-in model), `local`, `ollama`, `none`. Another value is reported and read as `auto`. |
+| `SHINOBI_EMBED_MODEL` | `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (local), `nomic-embed-text` (ollama) | Model name. |
+| `SHINOBI_EMBED_DIMS` | `384` (local), `768` (ollama) | Vector size of a custom model. |
 | `SHINOBI_MODELS_DIR` | `<config dir>/models` | Where the built-in model is downloaded. |
 | `SHINOBI_OLLAMA_URL` | `http://localhost:11434` | Address of the Ollama server. |
 

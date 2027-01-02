@@ -25,10 +25,10 @@ beforeEach(() => {
 describe('settings file', () => {
   it('sets, updates and clears keys and keeps comments', () => {
     writeFileSync(envPath(), '# my notes\nSHINOBI_OLLAMA_URL=http://old:11434\n', 'utf-8');
-    const result = writeEnvPatch({ SHINOBI_OLLAMA_URL: 'http://localhost:11434', OPENAI_API_KEY: 'sk-test-0123456789' });
+    const result = writeEnvPatch({ SHINOBI_OLLAMA_URL: 'http://localhost:11434', SHINOBI_GITHUB_TOKEN: 'ghx-test-0123456789' });
     expect(result).toMatchObject({ written: 2, cleared: 0 });
-    expect(readFileSync(envPath(), 'utf-8')).toBe('# my notes\nSHINOBI_OLLAMA_URL=http://localhost:11434\n\n# Added via dashboard Settings\nOPENAI_API_KEY=sk-test-0123456789\n');
-    expect(writeEnvPatch({ OPENAI_API_KEY: null })).toMatchObject({ written: 0, cleared: 1 });
+    expect(readFileSync(envPath(), 'utf-8')).toBe('# my notes\nSHINOBI_OLLAMA_URL=http://localhost:11434\n\n# Added via dashboard Settings\nSHINOBI_GITHUB_TOKEN=ghx-test-0123456789\n');
+    expect(writeEnvPatch({ SHINOBI_GITHUB_TOKEN: null })).toMatchObject({ written: 0, cleared: 1 });
     expect(readEnvFile().values).toEqual({ SHINOBI_OLLAMA_URL: 'http://localhost:11434' });
     expect(existsSync(`${envPath()}.tmp`)).toBe(false);
   });
@@ -41,12 +41,12 @@ describe('settings file', () => {
   });
 
   it('refuses the mask of a secret as its new value, so editing never destroys the real key', () => {
-    writeEnvPatch({ OPENAI_API_KEY: 'sk-real-key-abcd' });
-    const shown = listRedactedSettings().find((s) => s.key === 'OPENAI_API_KEY')!;
+    writeEnvPatch({ SHINOBI_GITHUB_TOKEN: 'ghx-real-key-abcd' });
+    const shown = listRedactedSettings().find((s) => s.key === 'SHINOBI_GITHUB_TOKEN')!;
     expect(shown).toMatchObject({ value: '***abcd', is_set: true, is_secret: true });
-    expect(() => writeEnvPatch({ OPENAI_API_KEY: '***abcd' })).toThrow(/masked value/);
-    expect(() => writeEnvPatch({ OPENAI_API_KEY: '***abcdsk-new' })).toThrow(/masked value/);
-    expect(readEnvFile().values['OPENAI_API_KEY']).toBe('sk-real-key-abcd');
+    expect(() => writeEnvPatch({ SHINOBI_GITHUB_TOKEN: '***abcd' })).toThrow(/masked value/);
+    expect(() => writeEnvPatch({ SHINOBI_GITHUB_TOKEN: '***abcdghx-new' })).toThrow(/masked value/);
+    expect(readEnvFile().values['SHINOBI_GITHUB_TOKEN']).toBe('ghx-real-key-abcd');
     // A setting that is not secret may start with anything.
     expect(() => writeEnvPatch({ SHINOBI_EMBED_MODEL: '***' })).not.toThrow();
   });
