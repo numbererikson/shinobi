@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the dashboard's sessions, Learned and Inbox pages and its install as a
   phone app, and the Claude app connecting over OAuth.
 
+### Removed
+
+- **`subtasks.scope_warning_at`**, a column of the initial schema that nothing
+  ever wrote or read. Migration 0028 drops it and recreates the `updated_at`
+  trigger on the same columns otherwise; task results no longer carry the
+  field.
+
 ## [0.24.2] — 2027-01-01
 
 ### Fixed

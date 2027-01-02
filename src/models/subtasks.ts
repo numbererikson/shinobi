@@ -21,7 +21,6 @@ export interface SubtaskRow {
   claude_session_id: string | null;
   last_claimed_at: string | null;
   files_touched: string | null;
-  scope_warning_at: string | null;
   embedding: Buffer | null;
   embedding_provider: string | null;
   embedding_dims: number | null;
