@@ -5,15 +5,17 @@ import { sleep } from './lib/cdp.mjs';
 
 export async function shootAll({ chrome, base, tool, project, dir }) {
   const page = await chrome.newPage();
+  // [file, page, height, scale]; dashboard-dead-ends is the README's picture (docs/img/).
   const shots = [
-    ['dead-ends-tall', `/projects/${project}/dead-ends`, 1240],
-    ['board', `/projects/${project}`, 720],
-    ['learned', '/learned', 720],
-    ['plugins', '/plugins', 720],
-    ['app-the-system', '/apps/the-system', 720],
+    ['dead-ends-tall', `/projects/${project}/dead-ends`, 1240, 1.5],
+    ['board', `/projects/${project}`, 720, 1.5],
+    ['learned', '/learned', 720, 1.5],
+    ['plugins', '/plugins', 720, 1.5],
+    ['app-the-system', '/apps/the-system', 720, 1.5],
+    ['dashboard-dead-ends', `/projects/${project}/dead-ends`, 720, 1],
   ];
-  for (const [name, path, height] of shots) {
-    await page.viewport(1280, height, false, 1.5);
+  for (const [name, path, height, scale] of shots) {
+    await page.viewport(1280, height, false, scale);
     await page.goto(base + path, 3000);
     await page.shot(join(dir, `${name}.png`));
   }

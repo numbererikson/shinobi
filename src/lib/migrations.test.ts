@@ -100,4 +100,23 @@ describe('the shipped migrations', () => {
     expect(db.prepare('SELECT recent_summary_md FROM projects WHERE id = ?').get(project)).toEqual({ recent_summary_md: 'Last session' });
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
+
+  it('drop notes.audio_path, and keep the notes and their word search', () => {
+    const upTo = mkdtempSync(join(tmpdir(), 'shinobi-migrations-upto-'));
+    try {
+      for (const f of readdirSync(migrationsDir()).filter((n) => n.endsWith('.sql') && n < '0031')) copyFileSync(join(migrationsDir(), f), join(upTo, f));
+      applyPendingMigrations(db, upTo);
+    } finally {
+      rmSync(upTo, { recursive: true, force: true });
+    }
+    db.prepare("INSERT INTO notes (body, audio_path) VALUES ('quokka migration note', '/voice/1.webm')").run();
+
+    const result = applyPendingMigrations(db, migrationsDir());
+    expect(result.mismatched).toEqual([]);
+    expect(result.applied).toContain('0031_drop_note_audio_path.sql');
+    expect((db.prepare('PRAGMA table_info(notes)').all() as { name: string }[]).map((c) => c.name)).not.toContain('audio_path');
+    expect(db.prepare("SELECT rowid FROM notes_fts WHERE notes_fts MATCH 'quokka'").all()).toHaveLength(1);
+    db.prepare("UPDATE notes SET body = 'wombat migration note'").run();
+    expect(db.prepare("SELECT rowid FROM notes_fts WHERE notes_fts MATCH 'wombat'").all()).toHaveLength(1);
+  });
 });

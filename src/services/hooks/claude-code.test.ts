@@ -20,6 +20,7 @@ let readmeId: number;
 
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'shinobi-hooks-'));
+  process.env.SHINOBI_CONFIG_DIR = tmp;
   process.env.SHINOBI_DB_PATH = join(tmp, 'test.db');
   applyPendingMigrations();
   const p = createProject({ title: 'Hooks' });
@@ -42,6 +43,7 @@ beforeAll(() => {
 afterAll(() => {
   closeDb();
   rmSync(tmp, { recursive: true, force: true });
+  delete process.env.SHINOBI_CONFIG_DIR;
 });
 
 beforeEach(() => resetHookMemory());

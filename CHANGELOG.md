@@ -54,6 +54,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `SHINOBI_LLM_API_KEY`, `SHINOBI_LLM_MODEL`, `GROQ_API_KEY`, `GROQ_BASE_URL`,
   `OPENAI_BASE_URL` and `SHINOBI_TRANSCRIPTION_*` from your settings; keep
   `OPENAI_API_KEY` if the `openai` embedding provider uses it.
+- **`notes.audio_path`**, left over from voice notes: Shinobi records no audio,
+  so nothing filled it. `add_note` no longer takes `audio_path`, and
+  migration 0031 drops the column.
+
+### Fixed
+
+- **The test suite never opens your own Shinobi.** Four test files fell back
+  to `~/.shinobi` of whoever ran them: one opened that database, three read
+  that settings file. Each now works in a folder of its own, and every test
+  file runs with a home folder of its own in which `~/.shinobi` is a file,
+  so a test that forgets fails instead of reaching your data.
 
 ## [0.24.2] — 2027-01-01
 

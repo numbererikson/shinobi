@@ -23,7 +23,6 @@ export const noteTools: ShinobiTool[] = [
         body: { type: 'string' },
         tags: { type: 'array', items: { type: 'string' } },
         files_touched: { type: 'array', items: { type: 'string' } },
-        audio_path: { type: 'string' },
         session_id: { type: 'string' },
       },
       required: ['body'],
@@ -35,7 +34,6 @@ export const noteTools: ShinobiTool[] = [
         body: requireString(args, 'body'),
         tags: getStringArray(args, 'tags'),
         files_touched: getStringArray(args, 'files_touched'),
-        audio_path: getString(args, 'audio_path'),
         claude_session_id: getString(args, 'session_id'),
       });
       const embedded = await updateRowEmbedding('notes', note.id, embedText.notes(note));

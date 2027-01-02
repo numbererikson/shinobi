@@ -5,7 +5,7 @@
 //   node scripts/demo-video/run.mjs --out <dir> [--langs hr,en] [--port 18765] [--models <dir>] [--keep]
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -119,6 +119,7 @@ try {
   log('taking the screenshots');
   chrome = await launch(work);
   await shootAll({ chrome, base, tool, project, dir: img });
+  copyFileSync(join(img, 'dashboard-dead-ends.png'), join(opt.out, 'dashboard-dead-ends.png'));
 
   // ---- the studio: same origin for the page, its screenshots and facts, so the canvas can be recorded ----
   const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.json': 'application/json' };
