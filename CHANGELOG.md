@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A new icon reaches browsers that kept the old one.** The icons and the
+  web app manifest keep their names, so their URLs now carry a hash of their
+  contents (`?v=…`): in the dashboard's page and its manifest at build time,
+  and on the sign-in and connect pages. A browser that kept the old page
+  icon fetches the new one at once instead of after a day.
+
 ## [0.27.2] — 2027-01-02
 
 ### Changed

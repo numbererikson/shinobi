@@ -10,6 +10,7 @@ import { clientKeyOf, createRateLimiter, envInt } from '../lib/rate-limit.js';
 import { verifyAgentToken } from '../models/agent_tokens.js';
 import { verifyAccessToken } from '../models/oauth.js';
 import { isOAuthOpenPath, resourceMetadataUrl } from './oauth.js';
+import { iconUrl } from './spa-files.js';
 import { createSessionCookie, dashboardSessionAge, SESSION_COOKIE, SESSION_RENEW_AFTER_SECONDS, SESSION_TTL_SECONDS } from './session-cookie.js';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
@@ -137,10 +138,10 @@ function issueSession(c: Context, token: string): void {
 function signinPage(next: string, error?: string): string {
   // The form matters for an installed PWA (iOS home screen): it has no address
   // bar and does not share Safari's cookies. POST keeps the token out of URLs.
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><title>Shinobi — sign in</title></head>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="${iconUrl()}" type="image/svg+xml"><title>Shinobi — sign in</title></head>
 <body style="font-family:-apple-system,Segoe UI,sans-serif;background:#010603;color:#e4ffef;display:flex;justify-content:center;padding:24px">
 <main style="max-width:440px;width:100%;background:#06140d;border:1px solid #1f5236;border-radius:8px;padding:24px">
-<h2 style="margin-top:0;color:#e4ffef"><img src="/icon-192.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:10px;border-radius:9px">Sign in to Shinobi</h2>
+<h2 style="margin-top:0;color:#e4ffef"><img src="${iconUrl()}" alt="" width="36" height="36" style="vertical-align:middle;margin-right:10px;border-radius:9px">Sign in to Shinobi</h2>
 ${error ? `<p style="color:#ff4d6d">${escHtml(error)}</p>` : ''}
 <form method="post" action="${SIGNIN_PATH}">
 <input type="hidden" name="next" value="${escHtml(next)}">

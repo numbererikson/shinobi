@@ -14,6 +14,7 @@ import {
 } from '../models/oauth.js';
 import { authRateLimiter } from '../lib/rate-limit.js';
 import { hasDashboardSession } from './session-cookie.js';
+import { iconUrl } from './spa-files.js';
 
 /**
  * OAuth 2.1 authorization server for the remote /mcp endpoint, following the
@@ -94,11 +95,11 @@ function redirectWith(c: Context, redirectUri: string, params: Record<string, st
 }
 
 function page(title: string, body: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="/icon-192.svg" type="image/svg+xml">
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="${iconUrl()}" type="image/svg+xml">
 <title>${esc(title)}</title></head>
 <body style="font-family:-apple-system,Segoe UI,sans-serif;background:#010603;color:#e4ffef;display:flex;justify-content:center;padding:24px">
 <main style="max-width:440px;width:100%;background:#06140d;border:1px solid #1f5236;border-radius:8px;padding:24px">
-<h2 style="margin-top:0;color:#e4ffef"><img src="/icon-192.svg" alt="" width="36" height="36" style="vertical-align:middle;margin-right:10px;border-radius:9px">${esc(title)}</h2>
+<h2 style="margin-top:0;color:#e4ffef"><img src="${iconUrl()}" alt="" width="36" height="36" style="vertical-align:middle;margin-right:10px;border-radius:9px">${esc(title)}</h2>
 ${body}
 </main></body></html>`;
 }

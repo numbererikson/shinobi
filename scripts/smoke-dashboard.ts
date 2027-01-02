@@ -294,7 +294,20 @@ const formOk = loginPage.includes('<form method="post" action="/auth/signin"') &
 console.log(`${formOk ? 'PASS' : 'FAIL'}  401 HTML page offers a sign-in form`);
 if (formOk) authPass++;
 
-const totalExpected = routes.length + 2 + reviewCalls.length + 1 + draftCalls.length + detailExpectations.length + authExpectations.length + 7;
+// Icons keep their names, so their URLs carry a version: a replaced icon must not stay in browsers.
+const signinIconOk = /\/icon-192\.svg\?v=[0-9a-f]{10}"/.test(loginPage);
+console.log(`${signinIconOk ? 'PASS' : 'FAIL'}  the sign-in page links a versioned icon`);
+if (signinIconOk) authPass++;
+const shell = await (await fetch('http://127.0.0.1:38765/')).text();
+const shellIconsOk = ['icon-192.svg', 'icon-192.png', 'apple-touch-icon.png', 'manifest.webmanifest'].every((f) => new RegExp(`href="/${f.replace(/\./g, '\\.')}\\?v=[0-9a-f]{10}"`).test(shell));
+console.log(`${shellIconsOk ? 'PASS' : 'FAIL'}  the dashboard links versioned icons and manifest`);
+if (shellIconsOk) authPass++;
+const manifest = await (await fetch('http://127.0.0.1:38765/manifest.webmanifest')).json() as { icons: { src: string }[] };
+const manifestIconsOk = manifest.icons.length > 0 && manifest.icons.every((i) => /\?v=[0-9a-f]{10}$/.test(i.src));
+console.log(`${manifestIconsOk ? 'PASS' : 'FAIL'}  the manifest lists versioned icons`);
+if (manifestIconsOk) authPass++;
+
+const totalExpected = routes.length + 2 + reviewCalls.length + 1 + draftCalls.length + detailExpectations.length + authExpectations.length + 10;
 const totalActual = pass + detailChecks + authPass;
 console.log(`\n${totalActual}/${totalExpected} checks passed`);
 
