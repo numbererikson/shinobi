@@ -38,7 +38,8 @@ shinobi plugin check hello-world.mjs --call plugin_hello_world name=Ada
 ```
 
 loads the file into a throwaway Shinobi (an empty database, none of your
-settings) and prints what it adds: tools and their arguments, pages as the
+settings, none of the [plugins bundled with Shinobi](#plugins-bundled-with-shinobi))
+and prints what it adds: tools and their arguments, themes, pages as the
 dashboard would draw them, schedules, the morning brief, notifications it
 sent. Everything that is wrong is listed at the end, and the exit code is 1.
 
@@ -176,6 +177,8 @@ MCP tool registry:
 - `saveSettings(values)` enters settings as the owner would on the Plugins page.
 - `send` replaces web push delivery, so a test can capture what `notify` sent;
   `runPushAction(token)` then presses one of its buttons by token.
+- `registry.themes` offers only the plugin's own themes; the selected theme
+  is stored in the test's database as on a server.
 
 ## Settings (`registry.registerSettings`)
 
@@ -237,8 +240,8 @@ configuration, and the owner would have to set it on the server and restart.
 
 ## Dashboard pages (`registry.registerPage`)
 
-A plugin can add a page to the dashboard. It shows up in the sidebar under
-**Apps**, at `/apps/<id>`. The page is **data, not code**: `render()` returns a
+A plugin can add a page to the dashboard. It shows up in the dock at the
+bottom of every page, at `/apps/<id>`. The page is **data, not code**: `render()` returns a
 list of blocks and the dashboard draws them. Plugins never ship UI code, so a
 page cannot run script in the dashboard, and a single-file plugin stays a
 single file.
@@ -256,8 +259,7 @@ export default function register(registry) {
     registry.registerPage({
       id: 'music',            // /apps/music — lowercase, digits, dashes; unique across plugins
       title: 'Music',
-      icon: 'music',          // music | shield | dumbbell | swords | home | chart | list | package
-      theme: 'default',       // optional colour preset for this page: default | hologram (0.13.0+)
+      icon: 'music',          // music | shield | dumbbell | swords | home | chart | list | package | palette
       render: async () => ({
         refreshSeconds: 5,    // optional auto-refresh while the page is open (min 2)
         blocks: [
@@ -325,9 +327,10 @@ fields are left out of the call; the submit button stays disabled while a
 is a convenience, not a guarantee. `value` sets the initial value; when a
 re-render sends different values the form shows them.
 
-**Themes.** `theme: 'hologram'` switches that page to a dark blue palette with
-glowing cards, headings and progress bars. Unknown names fall back to
-`default`.
+**Colours.** A page has no colours of its own: every page is drawn in the
+dashboard's theme, which the owner chooses ([Dashboard themes](#dashboard-themes-registryregisterthemes)).
+The `theme` field of earlier hosts is no longer read; a plugin that still
+passes it keeps working.
 
 **Rules the host enforces:**
 - Everything is plain text, with lengths and counts capped. Unknown block types
@@ -447,20 +450,120 @@ if (typeof registry.brief === 'function') {
 - Plain text only: at most 6 lines per section, 200 characters per line. A
   render that throws or takes longer than 5 s shows as "(Name: not available)".
 - A switched-off module drops out of the brief.
+- The same sections are the tiles of the dashboard's Today screen
+  (`GET /api/today/tiles`), one tile per plugin, drawn when the screen opens.
+  There a section that fails or takes longer than 3 s is left out, as is one
+  with nothing to say.
 - The time is `SHINOBI_BRIEF_CRON` (default `45 7 * * *`, `off` disables) in
   `SHINOBI_TIMEZONE`. The `morning_brief` tool previews it, and pushes it now
   with `send: true`.
 - In tests, `createInProcessRegistry(...).briefs` holds the registered sections.
 
+## Dashboard themes (`registry.registerThemes`)
+
+The dashboard's colours are a theme: sixteen colours, one for each colour
+the dashboard draws with. A theme is data, never CSS. Plugins offer themes,
+the owner picks one (the bundled Themes plugin, or
+`PUT /api/themes/selected`), and every page follows it.
+
+```js
+if (typeof registry.registerThemes === 'function') {   // hosts older than 0.27.0 lack it
+  registry.registerThemes(() => [
+    {
+      id: 'midnight',            // lowercase letters, digits, dashes; starts with a letter; ≤ 40
+      name: 'Midnight',          // ≤ 40 characters
+      description: 'Indigo and violet',   // optional, ≤ 200
+      tokens: {
+        bg: '#03040a', panel: '#0a0d1a', 'panel-2': '#101428',
+        border: '#1d2340', 'border-2': '#2c3560',
+        text: '#eef0ff', 'text-muted': '#a0a8d0', 'text-subtle': '#a0a8d0', 'text-dim': '#4a5280',
+        accent: '#8ea2ff', 'accent-2': '#c08cff', 'accent-3': '#6fd6ff',
+        success: '#5ee6a0', warning: '#ffb020', danger: '#ff4d6d', orange: '#ff9a5c',
+      },
+    },
+  ]);
+}
+```
+
+| Token | Used for |
+| --- | --- |
+| `bg` | page background, the darkest colour |
+| `panel`, `panel-2` | cards, and raised parts of a card (hover, inputs) |
+| `border`, `border-2` | lines, and stronger lines (focused fields) |
+| `text` | main text, the lightest colour |
+| `text-muted`, `text-subtle` | secondary text |
+| `text-dim` | hints, disabled text |
+| `accent`, `accent-2`, `accent-3` | the theme colour (links, the active item, glow) and the two next to it in gradients |
+| `success`, `warning`, `danger`, `orange` | states, and chart colours |
+
+**Every theme is checked** before it is offered (`registry.themes.check`
+runs the same check):
+
+- all sixteen tokens are there, each written `#rrggbb` (tokens the host does
+  not know are dropped);
+- it is dark: `bg` darker than `text` (light themes are not supported);
+- contrast (WCAG relative luminance): `text` at least 7:1 on `bg`, `panel`
+  and `panel-2`; `text-muted` and `text-subtle` at least 4.5:1 on those
+  three; `accent`, `success`, `warning` and `danger` at least 3:1 on `bg`
+  and `panel`.
+
+A failed check names the token, the background and the ratio, e.g.
+`theme 'dim': text #8c8c8c on bg #010603 has a contrast of 6.07:1, it needs at
+least 7:1 (make text lighter or bg darker)`.
+
+**Rules the host enforces:**
+- The provider is called each time the themes are listed, so a theme the
+  plugin saved a moment ago is offered at once. One provider per plugin:
+  calling `registerThemes` twice throws.
+- A provider that throws, does not return a list or takes longer than 3 s is
+  skipped; an invalid theme is left out. Both are logged once, never shown
+  as an error on the dashboard. `shinobi plugin check` lists them as problems.
+- An id offered by two plugins is kept from the one that comes first in the
+  module order.
+- A switched-off module offers no themes.
+
+**`registry.themes`** is the dashboard's theme, for tools:
+
+| Member | What it does |
+| --- | --- |
+| `selected()` | The id the owner chose last, or `null`. Not checked against what is offered now. |
+| `select(id)` | Makes `id` the dashboard's theme (async). Refuses an id no loaded, switched-on plugin offers, with the ids that are. |
+| `list()` | `{ selected, themes }`, the same as `GET /api/themes` (async). |
+| `check(def)` | Checks a theme as the host will: returns it cleaned up (colours lowercase), or throws the error above. |
+
+The choice is stored in Shinobi's database, so the dashboard and every MCP
+process see the same one. While the chosen theme is not offered (its plugin
+is off or removed), the dashboard shows `shinobi`, and its built-in colours
+when no plugin offers themes at all.
+
+## Plugins bundled with Shinobi
+
+A few plugins ship inside the Shinobi package, in `bundled-plugins/` (next
+to `dist/` and `migrations/`; in the Docker image `/app/bundled-plugins`).
+Today that is the Themes plugin ([plugins.md](plugins.md#the-themes-plugin)).
+They are part of Shinobi and are trusted like its code:
+
+- They load with the owner's plugins, under the name `bundled/<file name>`
+  (`bundled/shinobi-plugin-themes`), with `source: 'bundled'` in
+  `GET /api/plugins`. They are written like any other plugin.
+- They count as installed first: on a new server they come first among the
+  apps. A server that already placed its apps puts a newly bundled plugin
+  after them; the arrows on Settings → Modules move it.
+- They cannot be removed from the Plugins page (`DELETE /api/plugins/files/:file`
+  answers 400 with the reason), but each is a module the owner can switch off.
+- A file in the plugins directory with the name of a bundled plugin is not
+  loaded: the bundled one is, and the Plugins page shows the file with the
+  reason. Installing a file under such a name is refused.
+
 ## Modules
 
 Every plugin is a module that the owner can switch off under **Settings &
 modules → Modules**. When it is off, the plugin's tools are left out of `tools/list` and
-calls to them fail with a clear message, and its pages leave the sidebar. Its
+calls to them fail with a clear message, and its pages leave the dock. Its
 schedules stop firing, `notify` sends nothing (`result.error` is
 `'module disabled'`), and buttons on notifications it already sent are refused.
-The plugin is still loaded and its `registry.state` is kept. A plugin needs no
-code for this.
+Its themes are no longer offered. The plugin is still loaded and its
+`registry.state` is kept. A plugin needs no code for this.
 
 ## Async handlers
 

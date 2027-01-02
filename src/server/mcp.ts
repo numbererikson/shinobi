@@ -13,6 +13,7 @@ import { applyPendingMigrations } from '../lib/migrations.js';
 import { checkToolArgs } from '../lib/validate-args.js';
 import { getPackageVersion } from '../lib/version.js';
 import { loadDiscoveredPlugins } from '../services/plugins/registry.js';
+import type { DiscoverOptions } from '../services/plugins/discovery.js';
 import { allTools, getTool, registerBuiltins } from './tools/index.js';
 import { DEVELOPMENT, disabledModules, isToolEnabled, moduleOfTool } from '../services/modules.js';
 import { trackEvent } from '../services/telemetry/client.js';
@@ -32,12 +33,13 @@ function serverInfo(): ServerInfo {
  * One-time runtime bootstrap shared by every transport (stdio + HTTP):
  * migrations, built-in tool registration, plugin discovery. Safe to call
  * more than once — registerBuiltins guards itself and migrations are
- * checksum-gated.
+ * checksum-gated. `plugins.bundled: false` leaves out the plugins bundled
+ * with Shinobi (`shinobi plugin check` loads only the file it checks).
  */
-export async function initToolRuntime(): Promise<void> {
+export async function initToolRuntime(plugins: DiscoverOptions = {}): Promise<void> {
   applyPendingMigrations();
   registerBuiltins();
-  await loadDiscoveredPlugins();
+  await loadDiscoveredPlugins(plugins);
 }
 
 /**

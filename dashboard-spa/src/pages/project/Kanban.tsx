@@ -10,6 +10,8 @@ import type { Status, Subtask } from '../../lib/types';
 import type { ProjectOutletCtx } from '../ProjectLayout';
 
 const COLS: Status[] = ['todo', 'in_progress', 'done'];
+/** Each column's window colour: a palette variable, so a theme recolours it. */
+const COL_COLOUR: Record<Status, string> = { todo: 'var(--c-text-muted)', in_progress: 'var(--c-accent)', done: 'var(--c-success)' };
 
 export function Kanban() {
   const { snapshot, refresh, openSubtask } = useOutletContext<ProjectOutletCtx>();
@@ -30,13 +32,13 @@ export function Kanban() {
   return (
     <>
       {project.description && (
-        <pre className="bg-panel border border-border rounded p-3 mb-6 whitespace-pre-wrap text-xs font-mono text-text">
+        <pre className="hud p-3 mb-6 whitespace-pre-wrap text-xs font-mono text-text">
           {project.description}
         </pre>
       )}
 
       {project.recent_summary_md && (
-        <div className="bg-panel border border-border border-l-4 border-l-accent rounded-md p-4 mb-6">
+        <div className="hud p-4 mb-6">
           <div className="text-[11px] uppercase tracking-wider text-text-muted mb-2">
             Recent session summary
           </div>
@@ -48,9 +50,11 @@ export function Kanban() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {COLS.map((col) => (
-          <div key={col} className="bg-panel border border-border rounded-md p-3 min-h-[200px]">
-            <h3 className="text-[11px] uppercase tracking-wider text-text-muted mb-3">
-              {STATUS_LABEL[col]} ({byCol[col].length})
+          <div key={col} className="hud p-3 min-h-[200px]" style={{ ['--hud-k' as string]: COL_COLOUR[col] }}>
+            <h3 className="hud-label text-[11px] mb-3 flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[rgb(var(--hud-k))] shadow-[0_0_8px_rgb(var(--hud-k))]" aria-hidden="true" />
+              {STATUS_LABEL[col]}
+              <span className="ml-auto font-mono text-text tracking-normal [text-shadow:none]">{byCol[col].length}</span>
             </h3>
             <div className="space-y-2">
               {byCol[col].length === 0 ? (
@@ -63,7 +67,7 @@ export function Kanban() {
                   <div
                     key={s.id}
                     onClick={() => openSubtask(s.id)}
-                    className="bg-panel-2 border border-border rounded p-2.5 text-xs hover:border-accent/60 hover:bg-panel transition-colors cursor-pointer"
+                    className="hud-cut bg-bg/60 shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.18)] p-2.5 text-xs hover:shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.55)] hover:bg-accent/5 transition-[box-shadow,background-color] cursor-pointer"
                   >
                     <button
                       type="button"

@@ -6,6 +6,7 @@ import { Loading } from '../components/ui/Loading';
 import { AgentTokens } from '../components/AgentTokens';
 import { ConnectedApps } from '../components/ConnectedApps';
 import { ModulesSettings } from '../components/ModulesSettings';
+import { AppearanceSettings } from '../components/AppearanceSettings';
 import { errorMessage, getSettings, patchSettings, type RedactedSetting, type SettingSpec } from '../lib/api';
 
 /** A change waiting for Save: a string sets the value, null removes the setting. */
@@ -173,9 +174,11 @@ export function Settings() {
         </span>
       </header>
 
+      <AppearanceSettings />
+
       {[...groups.entries()].map(([group, entries]) => (
         <section key={group} className="mb-8">
-          <h2 className="text-sm mb-3 uppercase tracking-wider text-text-muted">{groupLabel(group)}</h2>
+          <h2 className="hud-label text-[11px] mb-3">{groupLabel(group)}</h2>
           <div className="space-y-3">
             {entries.map((spec) => {
               const current = valueByKey.get(spec.key);
@@ -185,7 +188,7 @@ export function Settings() {
               const inputId = `setting-${spec.key}`;
               const hintId = `setting-${spec.key}-hint`;
               return (
-                <div key={spec.key} className="bg-panel border border-border rounded p-3">
+                <div key={spec.key} className="hud p-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-1">
                     <div className="min-w-0">
                       <label htmlFor={inputId} className="text-sm text-text font-medium">
@@ -286,7 +289,8 @@ export function Settings() {
       <AgentTokens />
       <ConnectedApps />
 
-      <div className="sticky bottom-0 bg-bg/95 backdrop-blur border-t border-border pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-3 -mx-4 px-4 md:-mx-8 md:px-8 flex flex-wrap items-center justify-end gap-2">
+      {/* Above the dock, which floats over the bottom of the page. */}
+      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 bg-bg/90 backdrop-blur hud-cut shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.25)] py-3 px-4 flex flex-wrap items-center justify-end gap-2">
         {status && (
           <div
             role={status.kind === 'err' ? 'alert' : 'status'}

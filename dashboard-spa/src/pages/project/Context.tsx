@@ -34,7 +34,7 @@ export function Context() {
     <div>
       <Section title="Conventions">
         {ctx.conventions
-          ? <pre className="bg-panel border border-border rounded p-3 text-xs font-mono text-text whitespace-pre-wrap">{ctx.conventions}</pre>
+          ? <pre className="hud p-3 text-xs font-mono text-text whitespace-pre-wrap">{ctx.conventions}</pre>
           : <Empty />}
       </Section>
 
@@ -46,13 +46,13 @@ export function Context() {
 
       <Section title="Test patterns">
         {ctx.test_patterns
-          ? <pre className="bg-panel border border-border rounded p-3 text-xs font-mono text-text whitespace-pre-wrap">{ctx.test_patterns}</pre>
+          ? <pre className="hud p-3 text-xs font-mono text-text whitespace-pre-wrap">{ctx.test_patterns}</pre>
           : <Empty />}
       </Section>
 
       <Section title="Deploy notes">
         {ctx.deploy_notes
-          ? <pre className="bg-panel border border-border rounded p-3 text-xs font-mono text-text whitespace-pre-wrap">{ctx.deploy_notes}</pre>
+          ? <pre className="hud p-3 text-xs font-mono text-text whitespace-pre-wrap">{ctx.deploy_notes}</pre>
           : <Empty />}
       </Section>
 

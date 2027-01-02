@@ -487,7 +487,7 @@ Once sync is configured, the server process (`shinobi serve` or
   devices when the last push failed (including a failed `git push` to the
   remote) or when there has been no good push for 26 hours
   (`SHINOBI_BACKUP_MAX_AGE_HOURS`), at most once a day while the problem
-  lasts. The Sync panel in the dashboard sidebar shows the last error.
+  lasts. The Sync panel in the dashboard's menu (top right) shows the last error.
 
 A push with no remote configured commits locally only. A server that is down
 cannot alert about itself: point an external uptime monitor at
@@ -589,7 +589,7 @@ dashboard token.
   device accepted it, it is sent again after 2, 10, 30 and 90 minutes; when
   the server was not running at that minute, it is sent once the server is
   back, up to 6 hours late. The `morning_brief` tool shows it on demand.
-- **Sign out** is at the bottom of the sidebar.
+- **Sign out** is in the menu at the top right.
 
 ### How far a notification gets
 

@@ -29,7 +29,7 @@ function fmtDuration(seconds: number): string {
 
 function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
   return (
-    <div className="bg-panel border border-border rounded p-3">
+    <div className="hud p-3">
       <div className="text-[11px] uppercase tracking-wider text-text-muted">{label}</div>
       <div className="text-2xl text-text mt-1">{typeof value === 'number' ? value.toLocaleString() : value}</div>
       {hint && <div className="text-[11px] text-text-subtle mt-0.5">{hint}</div>}

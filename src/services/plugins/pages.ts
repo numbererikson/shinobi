@@ -29,9 +29,6 @@ export type PluginBlock =
 
 export type FigureSize = 'sm' | 'md' | 'lg';
 
-/** Named colour presets a page may opt into. Plugins pick one; they never ship CSS. */
-export type PageTheme = 'default' | 'hologram';
-
 export type FormFieldKind = 'text' | 'textarea' | 'number' | 'select' | 'slider' | 'toggle';
 
 export interface FormField {
@@ -72,10 +69,8 @@ export interface PluginPageDef {
   /** URL-safe, unique across plugins: /apps/<id>. */
   id: string;
   title: string;
-  /** Icon hint from a small fixed set (music, shield, dumbbell, home, chart, list, package). */
+  /** Icon hint from a small fixed set (music, shield, dumbbell, swords, home, chart, list, package, palette). */
   icon?: string;
-  /** Optional colour preset for this page only (default | hologram). */
-  theme?: PageTheme;
   render: () => unknown[] | PluginPageRender | Promise<unknown[] | PluginPageRender>;
 }
 
@@ -87,7 +82,6 @@ export interface PluginPageSummary {
 }
 
 export interface RenderedPluginPage extends PluginPageSummary {
-  theme: PageTheme;
   blocks: PluginBlock[];
   refreshSeconds: number | null;
   /** Blocks the plugin returned that the dashboard cannot draw. */
@@ -96,8 +90,7 @@ export interface RenderedPluginPage extends PluginPageSummary {
 }
 
 const PAGE_ID = /^[a-z][a-z0-9-]{0,39}$/;
-const ICONS = new Set(['music', 'shield', 'dumbbell', 'swords', 'home', 'chart', 'list', 'package']);
-const THEMES = new Set<PageTheme>(['default', 'hologram']);
+const ICONS = new Set(['music', 'shield', 'dumbbell', 'swords', 'home', 'chart', 'list', 'package', 'palette']);
 const FIGURE_SIZES = new Set<FigureSize>(['sm', 'md', 'lg']);
 const FIELD_KINDS = new Set<FormFieldKind>(['text', 'textarea', 'number', 'select', 'slider', 'toggle']);
 const MAX_SVG = 100_000;
@@ -171,14 +164,20 @@ function summary(p: RegisteredPage): PluginPageSummary {
   };
 }
 
-/** The name the sidebar shows for a plugin: the title of the first page it registered; null when it has none. */
+/** The name the dock shows for a plugin: the title of the first page it registered; null when it has none. */
 export function pageTitleOf(pluginName: string): string | null {
   for (const page of pages.values()) if (page.plugin === pluginName) return page.def.title;
   return null;
 }
 
+/** The first page a plugin registered (its id and icon, e.g. for a link to it); null when it has none. */
+export function firstPageOf(pluginName: string): PluginPageSummary | null {
+  for (const page of pages.values()) if (page.plugin === pluginName) return summary(page);
+  return null;
+}
+
 /**
- * The sidebar's apps, in the places of their modules (install order, or the
+ * The dock's apps, in the places of their modules (install order, or the
  * owner's order from Settings → Modules); a plugin's own pages in the order it
  * registered them. listModules() uses the same places, so both lists agree.
  */
@@ -509,8 +508,8 @@ function ownsTool(plugin: string, tool: string): boolean {
 export async function renderPluginPage(id: string): Promise<RenderedPluginPage | null> {
   const page = pages.get(id);
   if (!page || !isModuleEnabled(page.plugin)) return null;
-  const theme: PageTheme = page.def.theme && THEMES.has(page.def.theme) ? page.def.theme : 'default';
-  const base = { ...summary(page), theme };
+  // A `theme` an older plugin still passes is ignored: the dashboard has one theme (themes.ts).
+  const base = summary(page);
   try {
     const result = await withTimeout(Promise.resolve().then(() => page.def.render()), RENDER_TIMEOUT_MS, `page '${id}'`);
     const rawBlocks = Array.isArray(result) ? result : (result as PluginPageRender | null)?.blocks;

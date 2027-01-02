@@ -59,7 +59,7 @@ const MAX_SETTINGS = 40;
 const MAX_VALUE_CHARS = 4096;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
-const shortName = (plugin: string): string => plugin.replace(/^user\//, '');
+const shortName = (plugin: string): string => plugin.replace(/^(?:user|bundled)\//, '');
 
 function text(plugin: string, field: string, value: unknown, max: number, required: boolean): string | undefined {
   if (value === undefined && !required) return undefined;

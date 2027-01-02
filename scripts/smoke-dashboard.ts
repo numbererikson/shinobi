@@ -131,6 +131,8 @@ const routes = [
   `/sessions/${encodeURIComponent(sessionId)}`,
   `/api/projects/${project.id}/snapshot`,
   '/api/plugin-pages',
+  '/api/themes',
+  '/api/today/tiles',
   '/apps/some-plugin-page',
   '/learned',
 ];

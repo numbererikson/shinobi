@@ -54,6 +54,7 @@ describe('modules', () => {
     expect(moduleDisplayName('user/shinobi-plugin-music')).toBe('Music');
     expect(moduleDisplayName('@shinobi/plugin-fitness')).toBe('Fitness');
     expect(moduleDisplayName('user/shinobi-plugin-smart-home')).toBe('Smart Home');
+    expect(moduleDisplayName('bundled/shinobi-plugin-themes')).toBe('Themes');
     expect(moduleOfTool('plugin_music_play')).toBe('user/shinobi-plugin-music');
     expect(moduleOfTool('list_projects')).toBe(DEVELOPMENT);
   });

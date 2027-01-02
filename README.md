@@ -26,9 +26,9 @@ and everything is stored in one SQLite file in `~/.shinobi/`. To use the same
 database from several devices, run `shinobi serve` on a server of your own
 ([remote mode](docs/remote-mcp.md)).
 
-[![Shinobi in 57 seconds: an agent stopped before it repeats a failed approach, the dashboard, an approval from the phone, one conversation for every tool](docs/img/demo-poster.webp)](https://shinobi-apps.com/shinobi/)
+[![Shinobi in 62 seconds: the Today screen, an agent stopped before it repeats a failed approach, the dashboard, an approval from the phone, one conversation for every tool](docs/img/demo-poster.webp)](https://shinobi-apps.com/shinobi/)
 
-▶ [Watch the 57-second demo](https://shinobi-apps.com/shinobi/) (invented
+▶ [Watch the 62-second demo](https://shinobi-apps.com/shinobi/) (invented
 data; the search and plugin answers in it are real).
 
 ## The moment it exists for
@@ -100,9 +100,13 @@ instead of blocking a fix that may now work.
   third party), by words (SQLite FTS5) without one.
 - **Timeline.** Every write is recorded, and `link_commit` ties commits to
   tasks.
-- **Dashboard.** A web UI for all of the above: board, decisions, dead ends,
-  notes, plans, context, sessions, timeline, analytics, the Learned page and
-  the Inbox. It installs as an app on a phone.
+- **Dashboard.** A web UI for all of the above: a Today screen (what the
+  agents are doing, the project in focus, the last dead end, a tile per app),
+  board, decisions, dead ends, notes, plans, context, sessions, timeline,
+  analytics, the Learned page and the Inbox. It installs as an app on a
+  phone. Its colours are a theme: three come with the bundled Themes plugin,
+  and Claude makes a new one when you ask ("make me a theme in purple and
+  gold").
 - **Parallel agents.** `shinobi dispatch` and `shinobi swarm` run workers on
   the task queue, each in its own git worktree. `ingest_findings` turns a list
   of audit or linter findings into tasks and chains those on the same file,
@@ -355,7 +359,7 @@ development tools. Plugins add tools named `plugin_*`.
 - With `SHINOBI_DASHBOARD_TOKEN` set, or when bound to another address, every
   request needs a credential. A browser signs in once on the sign-in page
   with the dashboard token (it stays signed in while the device uses it and
-  asks again after 30 days without a visit; **Sign out** is in the sidebar).
+  asks again after 30 days without a visit; **Sign out** is in the menu at the top right).
   Scripts that call the dashboard API send it in a header:
 
 ```bash
@@ -367,7 +371,7 @@ curl -H "X-Shinobi-Token: $SHINOBI_DASHBOARD_TOKEN"      http://127.0.0.1:8765/a
   refused (`403`) on the dashboard and its API.
 - Notes and tasks that were saved without a project are listed on the
   **Unfiled** page (`/unfiled`), where each can be given a project; its link
-  appears in the sidebar when there are any. Agents list them with
+  appears in the top bar when there are any. Agents list them with
   `list_notes` / `list_tasks` and `unfiled: true`, and file them with
   `update_note` / `update_subtask`.
 

@@ -7,17 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.26.1] — 2027-01-02
+## [0.27.0] — 2027-01-02
+
+### Added
+
+- **A new look.** The dashboard is a heads-up display: windows with cut
+  corners and glowing brackets, a green terminal palette, and fonts that ship
+  with the app (Space Grotesk, Chakra Petch, JetBrains Mono), so it looks the
+  same on every machine. The sidebar is gone: the sections of Development
+  (Today, Projects, Sessions, Approvals, Learned, Conventions) are in the top
+  bar with search, the inbox and a menu (push notifications, telemetry, sync,
+  sign out), and every app is in the dock at the bottom, in your order. As
+  many apps as the screen holds stay in the dock; the rest, and on a phone
+  Plugins and Settings, open from **⋯ All apps**, with a search.
+- **Today.** The start page shows what the agents are doing: a greeting and
+  the working sessions as satellites of a glowing core, the project in focus
+  with its running and next tasks, the live feed of its events, the last
+  dead end, and one tile per app with what its plugin writes for the morning
+  brief, in your order. The project list moved to **Projects** (`/projects`).
+  New route `GET /api/today/tiles`.
+- **Themes.** The dashboard's colours are a theme: sixteen colours, data and
+  never CSS, checked for contrast before they are used. Choose one on
+  Settings → Appearance; the choice is kept on the server (migration 0033),
+  so every device shows it. Plugins offer themes with
+  `registry.registerThemes()`; `registry.themes` reads, lists, checks and
+  selects them. Routes `GET /api/themes` and `PUT /api/themes/selected`.
+- **The Themes plugin comes with Shinobi.** It is bundled in the package
+  (`bundled-plugins/`), on by default and switched off like any module; it
+  cannot be removed from the Plugins page. Three themes are ready (Shinobi,
+  the green default; Aurora, cyan and violet; Hologram, blue), and Claude
+  makes new ones in conversation ("make me a theme in deep purple and
+  gold") with its tools `plugin_themes_save` and `plugin_themes_use`.
+  Describe a theme on its page and Claude makes it the next time you talk to
+  it (`plugin_themes_wish`, `plugin_themes_wishes`; the wish also shows in
+  the morning brief).
 
 ### Changed
 
-- **A plugin no longer picks its place.** The apps in the sidebar, the
-  module list and the plugin sections of the morning brief come in the order
-  the plugins were installed (the install time the dashboard recorded, else
-  the file's), until you set your own order with the arrows on Settings →
+- **A plugin no longer picks its place.** The apps in the dock, the module
+  list and the plugin sections of the morning brief come in the order the
+  plugins were installed (the install time the dashboard recorded, else the
+  file's), until you set your own order with the arrows on Settings →
   Modules, which then stays until you change it. A plugin installed later
   comes last; a removed plugin loses its place, and installed again comes
   last. The `order` of `registerPage` and `brief` is no longer read.
+
+### Removed
+
+- **A page's own colour preset.** `registerPage` no longer takes `theme`
+  (`'hologram'`): every page follows the theme you chose, and the blue
+  hologram colours are the Hologram theme. A plugin that still passes
+  `theme` keeps working; the field is ignored.
 
 ## [0.26.0] — 2027-01-02
 

@@ -7,9 +7,10 @@ import { listLoadedPlugins } from './plugins/state.js';
  * ends, notes, plans, recall, approvals …) plus every loaded plugin. Each can
  * be switched off on its own: its MCP tools leave tools/list and refuse
  * calls, and its dashboard pages disappear. Everything is on by default.
- * Plugin modules (the apps in the sidebar) come in the order they were
- * installed until the owner sets another on Settings → Modules; a plugin does
- * not choose its place. Development always comes first.
+ * Plugin modules (the apps in the dock) come in the order they were
+ * installed (a plugin bundled with Shinobi counts as installed first) until
+ * the owner sets another on Settings → Modules; a plugin does not choose its
+ * place. Development always comes first.
  */
 
 export const DEVELOPMENT = 'development';
@@ -30,14 +31,14 @@ export interface ModuleInfo {
   error: string | null;
 }
 
-/** "user/shinobi-plugin-music" → "Music", "@shinobi/plugin-fitness" → "Fitness". */
+/** "user/shinobi-plugin-music" → "Music", "bundled/shinobi-plugin-themes" → "Themes", "@shinobi/plugin-fitness" → "Fitness". */
 export function moduleDisplayName(pluginName: string): string {
-  const base = pluginName.replace(/^user\//, '').replace(/^@[^/]+\//, '').replace(/^shinobi-plugin-/, '').replace(/^plugin-/, '');
+  const base = pluginName.replace(/^(?:user|bundled)\//, '').replace(/^@[^/]+\//, '').replace(/^shinobi-plugin-/, '').replace(/^plugin-/, '');
   const words = base.split(/[-_]+/).filter(Boolean);
   return words.length ? words.map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ') : pluginName;
 }
 
-/** What the owner sees a plugin module called: the sidebar's name (its first page's title), else one made from the file name. */
+/** What the owner sees a plugin module called: the dock's name (its first page's title), else one made from the file name. */
 export function moduleName(pluginName: string): string {
   return pageTitleOf(pluginName) ?? moduleDisplayName(pluginName);
 }
@@ -139,7 +140,7 @@ export function knownModuleIds(): string[] {
   return [DEVELOPMENT, ...listLoadedPlugins().map((p) => p.name)];
 }
 
-/** Development first, then the plugins in their places, as the sidebar shows their apps. */
+/** Development first, then the plugins in their places, as the dock shows their apps. */
 export function listModules(builtinToolCount: number): ModuleInfo[] {
   const disabled = disabledModules();
   const positions = modulePositions();

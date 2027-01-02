@@ -145,7 +145,7 @@ clients get `401`. The session cookie is signed with the token and does not
 contain it. One cookie is valid for 30 days, also on the server side, and a
 device that keeps using the dashboard gets a new one once a day, so only a
 device left unused for 30 days asks for the token again. Changing the token
-ends every session, the renewed ones included. **Sign out** in the sidebar
+ends every session, the renewed ones included. **Sign out** in the menu at the top right
 (`POST /auth/signout`) ends the session on that device.
 
 Wrong tokens are counted per client on every path: after
@@ -215,7 +215,7 @@ and `Cross-Origin-Opener-Policy`.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SHINOBI_PLUGINS_DIR` | `<config dir>/plugins` | The one directory plugins are loaded from: every `.js` and `.mjs` file in it. |
+| `SHINOBI_PLUGINS_DIR` | `<config dir>/plugins` | The one directory your plugins are loaded from: every `.js` and `.mjs` file in it. The plugins bundled with Shinobi (`bundled-plugins/` in the package) load as well. |
 | `SHINOBI_PLUGIN_CATALOG_URL` | the `catalog.json` of `numbererikson/shinobi-plugin-example` on GitHub | The catalog shown on the dashboard's Plugins page: a JSON file that names, for each plugin, its address and optionally a version and the SHA-256 of the file. Must be `https://` (plain `http://` for `localhost` only) and at most 1 MB. Format: [plugin-development.md](plugin-development.md#publishing-your-own-catalog). |
 | `SHINOBI_SUPERVISED` | unset | `1` tells Shinobi that something restarts it after it exits, which enables **Restart now** on the Plugins page outside Docker. Inside a Docker container it is enabled without this. |
 

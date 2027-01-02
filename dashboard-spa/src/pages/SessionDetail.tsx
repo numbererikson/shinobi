@@ -34,7 +34,7 @@ export function SessionDetail() {
           <span>{session.tool_calls_count} tool calls</span>
           <span>{session.files_touched_count} files touched</span>
         </div>
-        {session.notes && <pre className="bg-panel border border-border rounded p-3 mt-3 text-xs font-mono text-text whitespace-pre-wrap">{session.notes}</pre>}
+        {session.notes && <pre className="hud p-3 mt-3 text-xs font-mono text-text whitespace-pre-wrap">{session.notes}</pre>}
       </header>
 
       <h2 className="text-sm text-text mb-3">Activity</h2>

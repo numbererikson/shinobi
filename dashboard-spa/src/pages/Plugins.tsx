@@ -96,7 +96,7 @@ export function Plugins() {
         ) : (
           <div className="space-y-2">
             {loaded.map((p) => (
-              <div key={p.name} className="bg-panel border border-border rounded p-3">
+              <div key={p.name} className="hud p-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="text-text font-medium min-w-0 break-words">{p.name}</div>
                   <Badge className={p.source === 'user' ? 'bg-warning/30 text-warning' : 'bg-accent/30 text-accent'}>{p.source}</Badge>

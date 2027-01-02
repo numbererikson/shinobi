@@ -7,6 +7,7 @@ export async function shootAll({ chrome, base, tool, project, dir }) {
   const page = await chrome.newPage();
   // [file, page, height, scale]; dashboard-dead-ends is the README's picture (docs/img/).
   const shots = [
+    ['today', '/', 720, 1.5],
     ['dead-ends-tall', `/projects/${project}/dead-ends`, 1240, 1.5],
     ['board', `/projects/${project}`, 720, 1.5],
     ['learned', '/learned', 720, 1.5],

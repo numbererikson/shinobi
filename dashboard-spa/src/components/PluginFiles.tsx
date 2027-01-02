@@ -144,7 +144,7 @@ export function PluginFiles() {
   const installedFileFor = (p: CatalogPlugin): PluginFileInfo | undefined =>
     files.find((f) => p.file !== undefined && f.file === p.file) ?? files.find((f) => f.url === p.url);
   return (
-    <section className="bg-panel border border-border rounded-lg p-5 mb-6">
+    <section className="hud p-5 mb-6">
       <div className="flex items-center gap-2 mb-3">
         <h2 className="text-sm text-text flex-1">Plugins on this server</h2>
         <Button size="sm" onClick={() => void checkUpdates()} disabled={busy !== null}>

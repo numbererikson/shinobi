@@ -78,6 +78,8 @@ Each smoke script works in its own throwaway directory
 - `claude-plugin/` — the Claude Code plugin: MCP entry + `hooks/shinobi-hook.mjs`;
   `.claude-plugin/marketplace.json` makes this repo its marketplace
 - `migrations/` — forward-only `NNNN_name.sql`, checksum-validated at startup
+- `bundled-plugins/` — plugins that ship with Shinobi (the Themes plugin):
+  plain ESM, no dependencies, tested in `src/services/plugins/themes-plugin.test.ts`
 - `scripts/` — smoke harnesses and build helpers
 - `docs/` — user documentation; `docs/remote-mcp.md` is the one guide for
   running a server
@@ -96,8 +98,9 @@ Each smoke script works in its own throwaway directory
 - **Tests alongside code**: add/adjust vitest unit tests and the relevant smoke
   harness for any behavior change. Run `npm test` before pushing.
 - **Plugins** load only from `SHINOBI_PLUGINS_DIR` (default
-  `<config dir>/plugins`), by `shinobi mcp` and `shinobi serve`. Never from
-  the working directory.
+  `<config dir>/plugins`) and from `bundled-plugins/` (shipped in the package,
+  loaded as `bundled/<name>`, not removable), by `shinobi mcp` and
+  `shinobi serve`. Never from the working directory.
 - **Docs** describe how things work now and change with the code
   (`README.md`, `docs/`, `SECURITY.md`). Examples use `shinobi.example.com`
   and `you@example.com`, never a real server or person.

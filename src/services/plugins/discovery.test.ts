@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { discoverPlugins, userPluginsDir } from './discovery.js';
+import { bundledPluginFileFor, bundledPluginsDir, discoverPlugins, userPluginsDir } from './discovery.js';
+import { installFromUrl, installedAtOf, installAgentPlugin, removePluginFile } from './files.js';
+
+const user = (found: Awaited<ReturnType<typeof discoverPlugins>>) => found.filter((p) => p.source === 'user');
 
 let tmp: string;
 let cwdBefore: string;
@@ -36,9 +40,9 @@ describe('plugin discovery', () => {
     mkdirSync(join(dir, 'folder.mjs'));
 
     expect(userPluginsDir()).toBe(dir);
-    const found = await discoverPlugins();
+    const found = user(await discoverPlugins());
     expect(found.map((p) => p.name)).toEqual(['user/a', 'user/shinobi-plugin-b']);
-    expect(found.every((p) => p.source === 'user' && p.module_path.startsWith('file://'))).toBe(true);
+    expect(found.every((p) => p.module_path.startsWith('file://') && p.error === undefined)).toBe(true);
   });
 
   it('SHINOBI_PLUGINS_DIR overrides the default', async () => {
@@ -46,7 +50,7 @@ describe('plugin discovery', () => {
     mkdirSync(dev);
     writeFileSync(join(dev, 'dev.mjs'), 'export default function register() {}\n');
     process.env.SHINOBI_PLUGINS_DIR = dev;
-    expect((await discoverPlugins()).map((p) => p.name)).toEqual(['user/dev']);
+    expect(user(await discoverPlugins()).map((p) => p.name)).toEqual(['user/dev']);
   });
 
   it('never loads a package from the node_modules of the directory the server was started in', async () => {
@@ -59,6 +63,54 @@ describe('plugin discovery', () => {
       writeFileSync(join(pkg, 'index.js'), 'throw new Error("must never be imported");\n');
     }
     process.chdir(project);
-    expect(await discoverPlugins()).toEqual([]);
+    expect(user(await discoverPlugins())).toEqual([]);
+    expect((await discoverPlugins()).every((p) => p.module_path.startsWith(pathToFileURL(bundledPluginsDir()).href))).toBe(true);
+  });
+});
+
+describe('bundled plugins', () => {
+  it('ship in bundled-plugins/ at the package root, found from the source and from dist alike', () => {
+    const root = fileURLToPath(new URL('../../../', import.meta.url));
+    expect(bundledPluginsDir()).toBe(join(root, 'bundled-plugins'));
+    expect(existsSync(join(bundledPluginsDir(), 'shinobi-plugin-themes.mjs'))).toBe(true);
+    // The npm package and the Docker image carry the folder next to dist/.
+    expect((JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { files: string[] }).files).toContain('bundled-plugins');
+    expect(readFileSync(join(root, 'Dockerfile'), 'utf8')).toContain('COPY bundled-plugins bundled-plugins');
+  });
+
+  it('load first, as bundled/<name> with source bundled; a user file of the same name is listed, not loaded', async () => {
+    const dir = join(tmp, 'config', 'plugins');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'Shinobi-Plugin-Themes.js'), 'throw new Error("must never be imported");\n');
+    writeFileSync(join(dir, 'music.mjs'), 'export default function register() {}\n');
+    const found = await discoverPlugins();
+    expect(found.map((p) => [p.name, p.source])).toEqual([
+      ['bundled/shinobi-plugin-themes', 'bundled'],
+      ['user/Shinobi-Plugin-Themes', 'user'],
+      ['user/music', 'user'],
+    ]);
+    expect(found[0]!.error).toBeUndefined();
+    expect(found[1]!.error).toMatch(/not loaded: a plugin bundled with Shinobi has the name "Shinobi-Plugin-Themes" and is loaded instead/);
+    expect(found[2]!.error).toBeUndefined();
+    expect((await discoverPlugins({ bundled: false })).map((p) => [p.name, p.error])).toEqual([
+      ['user/Shinobi-Plugin-Themes', undefined],
+      ['user/music', undefined],
+    ]);
+  });
+
+  it('count as installed before any plugin of the owner', () => {
+    expect(installedAtOf('shinobi-plugin-themes.mjs', 'bundled')).toBe(0);
+    expect(installedAtOf('not-there.mjs')).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('cannot be removed, and their names cannot be installed over', async () => {
+    expect(bundledPluginFileFor('SHINOBI-PLUGIN-THEMES.js')).toBe('shinobi-plugin-themes.mjs');
+    expect(bundledPluginFileFor('music.mjs')).toBeNull();
+    expect(() => removePluginFile('shinobi-plugin-themes.mjs')).toThrow(
+      'shinobi-plugin-themes.mjs is bundled with Shinobi and cannot be removed; switch it off in Settings → Modules instead',
+    );
+    expect(() => installAgentPlugin('shinobi-plugin-themes.js', 'export default function register() {}\n')).toThrow(/has the name of a plugin bundled with Shinobi/);
+    // Refused before anything is downloaded.
+    await expect(installFromUrl('https://192.0.2.1/shinobi-plugin-themes.mjs')).rejects.toThrow(/has the name of a plugin bundled with Shinobi/);
   });
 });

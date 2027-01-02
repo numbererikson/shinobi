@@ -62,7 +62,7 @@ export function PluginWishes({ wishes, explain, onChange }: { wishes: PluginWish
   }
 
   return (
-    <section className="bg-panel border border-border rounded-lg p-5 mb-6">
+    <section className="hud p-5 mb-6">
       <h2 className="text-sm text-text flex items-center gap-2 mb-1">
         <Sparkles className="w-4 h-4 text-accent" /> Make a wish
       </h2>

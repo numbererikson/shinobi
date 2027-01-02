@@ -1,8 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 
 // Palette colours are CSS variables (space-separated RGB channels, defined in
-// src/index.css) so a plugin page can switch to a named theme preset by
-// redefining them on its own subtree. `<alpha-value>` keeps `bg-bg/95` etc.
+// src/index.css) so a theme (src/lib/theme.ts) can redefine them on <html>.
+// `<alpha-value>` keeps `bg-bg/95` etc.
 const v = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
 
 export default {
@@ -40,8 +40,19 @@ export default {
           6: '#b48ead',
         },
       },
+      // Bundled with the app (src/main.tsx), so the look does not depend on the machine.
       fontFamily: {
-        mono: ['Consolas', 'Monaco', 'monospace'],
+        sans: ['"Space Grotesk Variable"', '"Segoe UI"', 'system-ui', 'sans-serif'],
+        label: ['"Chakra Petch"', '"Space Grotesk Variable"', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono Variable"', 'Consolas', 'Monaco', 'monospace'],
+      },
+      // Sharp corners: the HUD draws cut corners, not rounded ones.
+      borderRadius: {
+        sm: '1px',
+        DEFAULT: '2px',
+        md: '3px',
+        lg: '4px',
+        xl: '6px',
       },
     },
   },

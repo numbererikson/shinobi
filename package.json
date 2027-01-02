@@ -1,6 +1,6 @@
 {
   "name": "@shinobiapps/shinobi",
-  "version": "0.26.1",
+  "version": "0.27.0",
   "mcpName": "io.github.numbererikson/shinobi",
   "publishConfig": {
     "access": "public"
@@ -14,6 +14,7 @@
     "dist",
     "!dist/**/*.map",
     "migrations",
+    "bundled-plugins",
     "docs",
     "!docs/img",
     "README.md",

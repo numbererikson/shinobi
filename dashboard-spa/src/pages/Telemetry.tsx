@@ -72,7 +72,7 @@ export function Telemetry() {
         </div>
       )}
 
-      <section className="bg-panel border border-border rounded-lg p-5 mb-6">
+      <section className="hud p-5 mb-6">
         <h2 className="text-sm text-text mb-3">Status</h2>
         <dl className="text-sm grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] sm:grid-cols-[12rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 [&>dd]:min-w-0 [&>dd]:break-words">
           <dt className="text-text-muted">Recording</dt>

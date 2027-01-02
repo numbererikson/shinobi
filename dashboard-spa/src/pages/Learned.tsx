@@ -172,7 +172,7 @@ export function Learned() {
         </section>
       )}
 
-      <details className="mt-8 bg-panel border border-border rounded-lg p-5" open={items.length === 0}>
+      <details className="hud mt-8 p-5" open={items.length === 0}>
         <summary className="cursor-pointer select-none text-sm text-text">How it works</summary>
         <ol className="space-y-3 mt-3">
           <Step n={1} title="Your agent notices things while it works">

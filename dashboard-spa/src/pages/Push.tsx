@@ -213,7 +213,7 @@ export function Push() {
         </p>
       </header>
 
-      <section className="bg-panel border border-border rounded-lg p-5 mb-6">
+      <section className="hud p-5 mb-6">
         <h2 className="text-sm text-text mb-3">This device</h2>
         {!supported ? (
           <div className="text-warning text-sm flex items-start gap-2">

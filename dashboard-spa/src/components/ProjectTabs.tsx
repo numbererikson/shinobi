@@ -39,7 +39,7 @@ export function ProjectTabs({ projectId, draftPendingCount, deadEndSuggestionCou
   ];
 
   return (
-    <nav className="flex gap-1 mb-4 border-b border-border overflow-x-auto scrollbar-thin">
+    <nav className="flex gap-1 mb-5 border-b border-accent/20 overflow-x-auto scrollbar-none">
       {tabs.map((t) => (
         <NavLink
           key={t.to}
@@ -47,10 +47,10 @@ export function ProjectTabs({ projectId, draftPendingCount, deadEndSuggestionCou
           end={t.end}
           className={({ isActive }) =>
             clsx(
-              'px-3.5 py-2 text-sm -mb-px border-b-2 whitespace-nowrap transition-colors flex items-center',
+              'px-3.5 py-2.5 font-label text-xs uppercase tracking-[0.2em] -mb-px border-b-2 whitespace-nowrap transition-colors flex items-center',
               isActive
-                ? 'text-text border-accent'
-                : 'text-text-muted border-transparent hover:text-text hover:border-border-2',
+                ? 'text-accent border-accent [text-shadow:0_0_10px_rgb(var(--c-accent)/0.6)]'
+                : 'text-text-muted border-transparent hover:text-text hover:border-accent/40',
             )
           }
         >

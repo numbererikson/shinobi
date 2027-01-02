@@ -8,6 +8,9 @@ export default defineConfig({
     outDir: resolve(__dirname, '..', 'dist', 'dashboard-spa'),
     emptyOutDir: true,
     sourcemap: true,
+    // Fonts stay files: an inlined data: font would be refused by the
+    // content policy (font-src falls back to 'self').
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
   },
   server: {
     port: 5173,

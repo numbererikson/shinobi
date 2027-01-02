@@ -8,7 +8,7 @@ import {
 } from '../../models/plugin_state.js';
 import type { SafePushResult } from '../push/web-push.js';
 import { createApi, type ShinobiApi } from './api.js';
-import { discoverPlugins } from './discovery.js';
+import { discoverPlugins, type DiscoverOptions } from './discovery.js';
 import { callChecked } from '../../lib/validate-args.js';
 import { resolveOwnedTool, type ToolHandler } from './invoke.js';
 import {
@@ -24,6 +24,7 @@ import { ensureModulePositions } from '../modules.js';
 import { registerPluginPage, type PluginPageDef } from './pages.js';
 import { registerPluginSchedule, validateScheduleDef, type PluginScheduleDef } from './schedules.js';
 import { registerBriefSection, validateBriefSection, type BriefSectionDef } from '../brief/brief.js';
+import { createThemesHandle, hostThemes, registerThemeProvider, type PluginThemes, type ThemeProvider } from './themes.js';
 import {
   createSettingsReader,
   declaredSettings,
@@ -59,7 +60,7 @@ export interface PluginStateStore {
 export interface PluginRegistry {
   registerTool(def: PluginToolDef): void;
   /**
-   * Add a page to the dashboard (sidebar → Apps). The page is data: `render`
+   * Add a page to the dashboard (an app in the dock). The page is data: `render`
    * returns blocks the dashboard draws; buttons call this plugin's own tools.
    * Plugins written for older hosts should check `typeof registry.registerPage`.
    */
@@ -92,6 +93,16 @@ export interface PluginRegistry {
   registerSettings(defs: PluginSettingDef[]): void;
   /** Read the declared settings when a tool runs: a change on the Plugins page applies without a restart. */
   settings: PluginSettingsReader;
+  /**
+   * Offer colour themes for the dashboard. The provider is asked each time
+   * the themes are listed, so a theme the plugin saved a moment ago is
+   * offered at once; an invalid theme is left out (see `themes.check`). One
+   * provider per plugin: a second call throws. Plugins written for older
+   * hosts should check `typeof registry.registerThemes`.
+   */
+  registerThemes(provider: ThemeProvider): void;
+  /** The dashboard's theme: the one chosen, choose one, list all on offer, check a theme as the host will. */
+  themes: PluginThemes;
   /** Durable, SQLite-backed state scoped to this plugin. */
   state: PluginStateStore;
 }
@@ -146,6 +157,10 @@ function buildPluginRegistry(pluginName: string, api: ShinobiApi): PluginRegistr
     brief(def) {
       registerBriefSection(pluginName, def, api);
     },
+    registerThemes(provider) {
+      registerThemeProvider(pluginName, provider);
+    },
+    themes: hostThemes,
   };
 }
 
@@ -158,9 +173,11 @@ export interface InProcessRegistryOptions {
  * In-process registry for tests and smoke harnesses. Unlike the discovery path
  * it collects tools, pages and schedules locally (instead of mutating the global
  * registries), validates them the same way, and exposes scoped, real
- * SQLite-backed state and settings. `runSchedule` fires a schedule on demand,
- * `runPushAction` presses a notification button by its token, and
- * `saveSettings` enters settings as the owner would on the Plugins page.
+ * SQLite-backed state and settings. `registry.themes` offers only this
+ * plugin's own themes; the selected theme is stored in the database.
+ * `runSchedule` fires a schedule on demand, `runPushAction` presses a
+ * notification button by its token, and `saveSettings` enters settings as
+ * the owner would on the Plugins page.
  */
 export function createInProcessRegistry(
   pluginName: string,
@@ -182,6 +199,7 @@ export function createInProcessRegistry(
   const schedules = new Map<string, PluginScheduleDef>();
   const briefs = new Map<string, BriefSectionDef>();
   let settings: DeclaredSetting[] | null = null;
+  let themeProvider: ThemeProvider | null = null;
   const registry: PluginRegistry = {
     state: scopedPluginState(pluginName),
     settings: createSettingsReader(pluginName, () => settings),
@@ -217,6 +235,13 @@ export function createInProcessRegistry(
       if (briefs.has(def.id)) throw new Error(`plugin '${pluginName}': duplicate brief section '${def.id}'`);
       briefs.set(def.id, def);
     },
+    registerThemes(provider) {
+      if (typeof provider !== 'function') throw new Error(`plugin '${pluginName}': registerThemes takes a function that returns the plugin's themes`);
+      if (themeProvider) throw new Error(`plugin '${pluginName}': registerThemes may be called once`);
+      themeProvider = provider;
+    },
+    // Only this plugin's own themes are on offer; the choice is stored as on a server.
+    themes: createThemesHandle(() => (themeProvider ? [{ plugin: pluginName, provider: themeProvider }] : [])),
   };
   // As on a running server: arguments are checked against the tool's inputSchema first.
   const checked =
@@ -245,9 +270,9 @@ export function createInProcessRegistry(
   return { registry, tools, pages, schedules, briefs, call, runSchedule, runPushAction, saveSettings: saveOwnerSettings };
 }
 
-export async function loadDiscoveredPlugins(): Promise<void> {
+export async function loadDiscoveredPlugins(options: DiscoverOptions = {}): Promise<void> {
   const api = createApi();
-  const found = await discoverPlugins();
+  const found = await discoverPlugins(options);
 
   for (const candidate of found) {
     recordPlugin({
@@ -257,8 +282,12 @@ export async function loadDiscoveredPlugins(): Promise<void> {
       tools_registered: [],
       pages_registered: [],
       schedules_registered: [],
-      error: null,
+      error: candidate.error ?? null,
     });
+    if (candidate.error) {
+      stderr.write(`shinobi plugin: ${candidate.name} ${candidate.error}\n`);
+      continue;
+    }
 
     let mod: PluginModule;
     try {
@@ -287,6 +316,7 @@ export async function loadDiscoveredPlugins(): Promise<void> {
   }
 
   // A plugin seen for the first time takes the next place among the apps, in the order the
-  // files were installed; one that has a place (from earlier, or from the owner) keeps it.
-  ensureModulePositions([...found].sort((a, b) => installedAtOf(a.file) - installedAtOf(b.file)).map((c) => c.name));
+  // files were installed (a bundled plugin counts as installed first); one that has a place
+  // (from earlier, or from the owner) keeps it.
+  ensureModulePositions([...found].sort((a, b) => installedAtOf(a.file, a.source) - installedAtOf(b.file, b.source)).map((c) => c.name));
 }

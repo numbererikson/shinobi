@@ -4,7 +4,7 @@ import type { HTMLAttributes } from 'react';
 export function Card({ children, className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={clsx('bg-panel border border-border rounded-md', className)}
+      className={clsx('hud', className)}
       {...rest}
     >
       {children}

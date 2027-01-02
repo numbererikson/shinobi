@@ -1,6 +1,8 @@
+import type { PluginSource } from './discovery.js';
+
 export interface PluginInfo {
   name: string;
-  source: 'user';
+  source: PluginSource;
   module_path: string;
   tools_registered: string[];
   pages_registered: string[];

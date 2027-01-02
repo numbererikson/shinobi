@@ -39,7 +39,7 @@ export function PluginProposals({ proposals, onChange }: { proposals: PluginProp
 
   if (proposals.length === 0) return null;
   return (
-    <section className="bg-panel border border-border rounded-lg p-5 mb-6">
+    <section className="hud p-5 mb-6">
       <h2 className="text-sm text-text flex items-center gap-2 mb-1">
         <Sparkles className="w-4 h-4 text-accent" /> Made for you
       </h2>

@@ -12,7 +12,8 @@ import { loadDiscoveredPlugins } from './registry.js';
 
 // The apps come in the order their plugins were installed: the time the
 // dashboard recorded (.sources.json), else the file's own. Not by name, and
-// not by a number a plugin picks for itself.
+// not by a number a plugin picks for itself. A plugin bundled with Shinobi
+// (the Themes plugin) counts as installed first.
 
 let tmp: string;
 let plugins: string;
@@ -46,18 +47,27 @@ afterAll(() => {
 });
 
 describe('install order', () => {
-  it('orders the sidebar and the module list by when each plugin was installed', () => {
-    expect(listPluginPages().map((p) => p.id)).toEqual(['beta', 'zeta', 'alpha']);
-    expect(listModules(0).slice(1).map((m) => m.id)).toEqual(['user/beta', 'user/zeta', 'user/alpha']);
+  it('orders the sidebar and the module list by when each plugin was installed, the bundled one first', () => {
+    expect(listPluginPages().map((p) => p.id)).toEqual(['themes', 'beta', 'zeta', 'alpha']);
+    expect(listModules(0).slice(1).map((m) => m.id)).toEqual(['bundled/shinobi-plugin-themes', 'user/beta', 'user/zeta', 'user/alpha']);
     expect(getDb().prepare('SELECT id, position FROM modules ORDER BY position').all()).toEqual([
-      { id: 'user/beta', position: 1 },
-      { id: 'user/zeta', position: 2 },
-      { id: 'user/alpha', position: 3 },
+      { id: 'bundled/shinobi-plugin-themes', position: 1 },
+      { id: 'user/beta', position: 2 },
+      { id: 'user/zeta', position: 3 },
+      { id: 'user/alpha', position: 4 },
     ]);
   });
 
-  it('forgets a removed plugin\'s place', () => {
+  it('forgets a removed plugin\'s place, and never removes a bundled one', () => {
     expect(removePluginFile('zeta.mjs')).toBe(true);
-    expect(getDb().prepare('SELECT id FROM modules ORDER BY position').all()).toEqual([{ id: 'user/beta' }, { id: 'user/alpha' }]);
+    expect(() => removePluginFile('shinobi-plugin-themes.mjs')).toThrow(/bundled with Shinobi and cannot be removed; switch it off in Settings → Modules/);
+    // A file of the owner's under the bundled name is never loaded; that one can go.
+    writeFileSync(join(plugins, 'shinobi-plugin-themes.mjs'), 'export default function register() {}\n');
+    expect(removePluginFile('shinobi-plugin-themes.mjs')).toBe(true);
+    expect(getDb().prepare('SELECT id FROM modules ORDER BY position').all()).toEqual([
+      { id: 'bundled/shinobi-plugin-themes' },
+      { id: 'user/beta' },
+      { id: 'user/alpha' },
+    ]);
   });
 });
