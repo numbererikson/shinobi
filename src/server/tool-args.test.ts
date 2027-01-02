@@ -30,6 +30,7 @@ let received: Array<Record<string, unknown>> = [];
 
 beforeAll(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'shinobi-tool-args-'));
+  process.env.SHINOBI_CONFIG_DIR = tmp;
   process.env.SHINOBI_DB_PATH = join(tmp, 'test.db');
   process.env.SHINOBI_EMBED_PROVIDER = 'none';
   applyPendingMigrations();
@@ -65,6 +66,7 @@ afterAll(async () => {
   closeDb();
   rmSync(tmp, { recursive: true, force: true });
   delete process.env.SHINOBI_EMBED_PROVIDER;
+  delete process.env.SHINOBI_CONFIG_DIR;
 });
 
 afterEach(() => {

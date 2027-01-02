@@ -10,7 +10,6 @@ export interface NoteRow {
   body: string;
   tags: string | null;
   files_touched: string | null;
-  audio_path: string | null;
   claude_session_id: string | null;
   created_at: string;
   embedding: Buffer | null;
@@ -29,7 +28,6 @@ export interface AddNoteInput {
   body: string;
   tags?: string[] | null;
   files_touched?: string[] | null;
-  audio_path?: string | null;
   claude_session_id?: string | null;
 }
 
@@ -37,15 +35,14 @@ export function addNote(input: AddNoteInput): Note {
   const result = getDb()
     .prepare(
       `INSERT INTO notes
-        (project_id, body, tags, files_touched, audio_path, claude_session_id)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+        (project_id, body, tags, files_touched, claude_session_id)
+       VALUES (?, ?, ?, ?, ?)`,
     )
     .run(
       input.project_id ?? null,
       input.body,
       stringifyOrNull(input.tags),
       stringifyOrNull(normalizeFilesTouched(input.files_touched)),
-      input.audio_path ?? null,
       input.claude_session_id ?? null,
     );
   const created = getNote(Number(result.lastInsertRowid));

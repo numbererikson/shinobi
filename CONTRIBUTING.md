@@ -59,7 +59,11 @@ npm run test:watch     # unit tests, re-run on change
 ```
 
 - Unit tests use [vitest](https://vitest.dev) and live next to the code as
-  `*.test.ts`.
+  `*.test.ts`. A test that uses the database or the settings sets
+  `SHINOBI_CONFIG_DIR` and `SHINOBI_DB_PATH` to a temporary folder of its own.
+  Every test file also runs with a home folder of its own
+  (`src/__tests__/isolated-home.ts`), where `~/.shinobi` is a file: a test that
+  forgets fails instead of opening your own database.
 - The smoke tests (`npm run smoke:tools`, `smoke:mcp`, `smoke:mcp-http`,
   `smoke:dashboard`) run the real program. Each run works in its own
   throwaway directory (`scripts/smoke-env.ts`): your own Shinobi database

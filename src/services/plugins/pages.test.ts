@@ -1,5 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
+import { closeDb } from '../../lib/db.js';
+import { applyPendingMigrations } from '../../lib/migrations.js';
 import { appendTool, resetTools } from '../../server/tools/registry.js';
 import { recordPlugin, resetPluginState } from './state.js';
 import {
@@ -19,6 +24,22 @@ function plugin(name: string, tools: Record<string, (args: Record<string, unknow
     appendTool({ name: tool, description: tool, inputSchema: { type: 'object' }, handler });
   }
 }
+
+// Listing pages asks which modules are switched on: a database of this file's own.
+let tmp: string;
+
+beforeAll(() => {
+  tmp = mkdtempSync(join(tmpdir(), 'shinobi-pages-'));
+  process.env.SHINOBI_CONFIG_DIR = tmp;
+  process.env.SHINOBI_DB_PATH = join(tmp, 'test.db');
+  applyPendingMigrations();
+});
+
+afterAll(() => {
+  closeDb();
+  rmSync(tmp, { recursive: true, force: true });
+  delete process.env.SHINOBI_CONFIG_DIR;
+});
 
 afterEach(() => {
   resetPluginPages();

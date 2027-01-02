@@ -26,7 +26,6 @@ export function Notes() {
             <Badge>note #{n.id}</Badge>
             {(n.tags ?? []).map((t) => <Badge key={t}>{t}</Badge>)}
             <span className="text-text-muted text-xs" title={formatDateTime(n.created_at)}>{timeSince(n.created_at)}</span>
-            {n.audio_path && <Badge className="bg-success text-bg">audio</Badge>}
           </div>
           <pre className="bg-panel border border-border rounded p-3 text-xs font-mono text-text whitespace-pre-wrap">{n.body}</pre>
           {n.files_touched && n.files_touched.length > 0 && (

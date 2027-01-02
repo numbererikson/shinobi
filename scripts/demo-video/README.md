@@ -37,7 +37,10 @@ language records in real time, about a minute.
 For each language it writes `demo-<lang>.mp4` and `demo-poster-<lang>.webp`
 (the frame with the dead end, at 12.2 s), and checks that the video plays to
 its full length. The website serves them as `/shinobi/video/demo-<lang>.mp4`
-and `/shinobi/images/demo-poster-<lang>.webp`.
+and `/shinobi/images/demo-poster-<lang>.webp`; the README shows the English
+poster as `docs/img/demo-poster.webp`. It also writes
+`dashboard-dead-ends.png`, the README's picture of the dashboard
+(`docs/img/dashboard-dead-ends.png`), from the same demo data.
 
 ## Files
 

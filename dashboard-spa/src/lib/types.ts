@@ -86,7 +86,6 @@ export interface Note {
   body: string;
   tags: string[] | null;
   files_touched: string[] | null;
-  audio_path: string | null;
   claude_session_id: string | null;
   created_at: string;
 }
