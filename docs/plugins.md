@@ -43,7 +43,7 @@ the dock) is where you choose one:
   themes cannot be changed or deleted.
 - **The wish box.** Not in a chat? Write what you want under **Describe a
   theme you want** on the Themes page. The wish shows in the morning brief
-  and on the Today screen until it is made, and Claude makes it the next time
+  until it is made, and Claude makes it the next time
   you talk to it (say "make my theme wish").
 
 Other plugins can offer themes too ([plugin-development.md](plugin-development.md#dashboard-themes-registryregisterthemes));
@@ -234,4 +234,4 @@ Used by the dashboard, behind the same authentication:
 | POST | `/api/modules/toggle` | `{ "id": "…", "enabled": false }` | Switch a module on or off |
 | GET | `/api/themes` | | `{ selected, themes: [{ id, name, description?, plugin, tokens }] }`: every theme the switched-on plugins offer, and the one the dashboard shows |
 | PUT | `/api/themes/selected` | `{ "id": "aurora" }` | Choose the dashboard's theme; `400` when no plugin offers that id |
-| GET | `/api/today/tiles` | | `{ tiles: [{ plugin, module, page, icon, lines }] }`: what each plugin's morning brief sections say now, in module order |
+| GET | `/api/today/tiles` | | `{ tiles: [{ plugin, module, page, icon, tile }] }`: the Today tile of each plugin that registered one (`registry.tile`), rendered now, in module order |

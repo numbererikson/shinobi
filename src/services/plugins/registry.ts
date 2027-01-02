@@ -25,6 +25,7 @@ import { registerPluginPage, type PluginPageDef } from './pages.js';
 import { registerPluginSchedule, validateScheduleDef, type PluginScheduleDef } from './schedules.js';
 import { registerBriefSection, validateBriefSection, type BriefSectionDef } from '../brief/brief.js';
 import { createThemesHandle, hostThemes, registerThemeProvider, type PluginThemes, type ThemeProvider } from './themes.js';
+import { cleanTile, registerPluginTile, validateTileDef, type PluginTile, type PluginTileDef } from './tiles.js';
 import {
   createSettingsReader,
   declaredSettings,
@@ -103,6 +104,15 @@ export interface PluginRegistry {
   registerThemes(provider: ThemeProvider): void;
   /** The dashboard's theme: the one chosen, choose one, list all on offer, check a theme as the host will. */
   themes: PluginThemes;
+  /**
+   * Put a tile on the Today screen: what the plugin has to show right now (a
+   * figure, a few lines, a small bar chart, progress). The tile is data; the
+   * dashboard draws it in the theme's look. `render` runs each time Today
+   * loads, with a 3 s timeout; return null for no tile. One tile per plugin:
+   * a second call throws. Plugins written for older hosts should check
+   * `typeof registry.tile`.
+   */
+  tile(def: PluginTileDef): void;
   /** Durable, SQLite-backed state scoped to this plugin. */
   state: PluginStateStore;
 }
@@ -161,6 +171,9 @@ function buildPluginRegistry(pluginName: string, api: ShinobiApi): PluginRegistr
       registerThemeProvider(pluginName, provider);
     },
     themes: hostThemes,
+    tile(def) {
+      registerPluginTile(pluginName, def, api);
+    },
   };
 }
 
@@ -189,6 +202,8 @@ export function createInProcessRegistry(
   pages: Map<string, PluginPageDef>;
   schedules: Map<string, PluginScheduleDef>;
   briefs: Map<string, BriefSectionDef>;
+  /** The plugin's tile as the Today screen would show it now (null: no tile, or it returned nothing). */
+  renderTile: () => Promise<PluginTile | null>;
   call: (name: string, args?: Record<string, unknown>) => Promise<unknown>;
   runSchedule: (id: string) => Promise<unknown>;
   runPushAction: (token: string) => Promise<PushActionResult>;
@@ -200,6 +215,7 @@ export function createInProcessRegistry(
   const briefs = new Map<string, BriefSectionDef>();
   let settings: DeclaredSetting[] | null = null;
   let themeProvider: ThemeProvider | null = null;
+  let tileDef: PluginTileDef | null = null;
   const registry: PluginRegistry = {
     state: scopedPluginState(pluginName),
     settings: createSettingsReader(pluginName, () => settings),
@@ -242,6 +258,11 @@ export function createInProcessRegistry(
     },
     // Only this plugin's own themes are on offer; the choice is stored as on a server.
     themes: createThemesHandle(() => (themeProvider ? [{ plugin: pluginName, provider: themeProvider }] : [])),
+    tile(def) {
+      validateTileDef(pluginName, def);
+      if (tileDef) throw new Error(`plugin '${pluginName}': tile may be registered once`);
+      tileDef = def;
+    },
   };
   // As on a running server: arguments are checked against the tool's inputSchema first.
   const checked =
@@ -267,7 +288,8 @@ export function createInProcessRegistry(
     if (!settings) throw new Error(`plugin '${pluginName}' declared no settings`);
     saveSettings(pluginName, settings, values);
   };
-  return { registry, tools, pages, schedules, briefs, call, runSchedule, runPushAction, saveSettings: saveOwnerSettings };
+  const renderTile = async (): Promise<PluginTile | null> => (tileDef ? cleanTile(await tileDef.render(api)) : null);
+  return { registry, tools, pages, schedules, briefs, renderTile, call, runSchedule, runPushAction, saveSettings: saveOwnerSettings };
 }
 
 export async function loadDiscoveredPlugins(options: DiscoverOptions = {}): Promise<void> {

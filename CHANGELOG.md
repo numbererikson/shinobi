@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Plugin tiles on Today.** A plugin can put a tile on the Today screen with
+  `registry.tile()`: a figure and unit, a caption, a few lines, a small bar
+  chart, a progress, drawn in the theme's look. Every tile renders at once
+  with a 3 s timeout; one that fails, runs late or returns nothing is not
+  shown, and a switched-off module shows none. `createInProcessRegistry`
+  gains `renderTile()`. AdGuard, Music, Remember, The System and Minecraft
+  have tiles.
+
+### Changed
+
+- **Today shows tiles, not brief sections.** The morning brief's text no
+  longer appears on Today; only plugins that register a tile show one.
+  `GET /api/today/tiles` returns `tile` instead of `lines`.
+
 ### Fixed
 
 - **A new icon reaches browsers that kept the old one.** The icons and the
