@@ -14,6 +14,11 @@ There are two sources:
   dashboard's **Settings** page edits this file; `shinobi init` creates it
   with two commented examples and never overwrites it.
 
+A plugin's settings (the address, account and password of the thing it
+drives) are not among these: they are the plugin's, entered on the
+dashboard's **Plugins** page and stored for that plugin in the database
+([plugin-development.md](plugin-development.md#settings-registryregistersettings)).
+
 When a `shinobi` command starts, it reads the settings file and takes from it
 every variable that is **not** already set in the process environment. So for
 most settings the process environment wins and the file fills the gaps, and a
@@ -46,7 +51,7 @@ last 10).
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SHINOBI_CONFIG_DIR` | `~/.shinobi` | The config directory: `config.json` (sync setup), `.env`, `dashboard-token`, and by default the database, `plugins/` and `models/`. The Docker image sets `/data`. |
+| `SHINOBI_CONFIG_DIR` | `~/.shinobi` | The config directory: `config.json` (sync setup), `.env`, `dashboard-token`, `secret.key` (seals plugins' secret settings), and by default the database, `plugins/` and `models/`. The Docker image sets `/data`. |
 | `SHINOBI_DB_PATH` | `<config dir>/shinobi.db` | The SQLite database file. The directory is created if missing. |
 | `SHINOBI_MIGRATIONS_DIR` | `<package>/migrations` | Where the SQL migrations are read from. For development. |
 | `SHINOBI_DIGESTS_DIR` | `<config dir>/digests` | Where `shinobi digest` and the automatic weekly digest write their Markdown files. |

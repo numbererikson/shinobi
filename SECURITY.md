@@ -166,6 +166,10 @@ These are properties of the tool, not vulnerabilities:
   readable by their owner only where the operating system supports it. A
   `shinobi sync` snapshot contains the whole database: keep that repository
   private. Agent tokens and OAuth tokens are in the database as hashes only.
+  A plugin's secret settings (a password, an API key) are in the database
+  sealed with AES-256-GCM; the key is `<config dir>/secret.key`, which is not
+  in the database or its sync snapshot. Whoever can read the config directory
+  can open them, as they can read the settings file.
 
 ### The Docker image
 

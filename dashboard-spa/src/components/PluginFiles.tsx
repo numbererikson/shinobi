@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, ArrowUpCircle, Download, Link2, RotateCw, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowUpCircle, Download, Link2, RotateCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { Button } from './ui/Button';
+import { PluginSettings } from './PluginSettings';
 import {
   checkPluginUpdates,
   errorMessage,
@@ -33,8 +34,9 @@ function versionTag(version: string): string {
 
 /**
  * Install, update and remove single-file plugins without a terminal:
- * catalog one-click installs, install from URL, update checks, and a restart
- * button (Docker brings the process back with the new plugins loaded).
+ * catalog one-click installs, install from URL, update checks, each plugin's
+ * settings, and a restart button (Docker brings the process back with the new
+ * plugins loaded).
  */
 export function PluginFiles() {
   const [files, setFiles] = useState<PluginFileInfo[] | null>(null);
@@ -46,6 +48,7 @@ export function PluginFiles() {
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -176,49 +179,68 @@ export function PluginFiles() {
             const change = updateAvailable
               ? versionChange(upd?.installed_version ?? offered?.installed_version ?? f.version, upd?.available_version ?? offered?.version)
               : null;
+            const hasSettings = f.loaded && f.settings_declared > 0;
             return (
-              <li key={f.file} className="flex items-center gap-3 px-3 py-2">
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm flex flex-wrap items-center gap-x-2">
-                    <span className="min-w-0 break-all">{f.file}</span>
-                    {f.version && <span className="text-xs text-text-muted">{versionTag(f.version)}</span>}
-                    {f.pending_restart ? (
-                      <span className="text-[10px] uppercase tracking-wider text-warning">restart to load</span>
-                    ) : f.loaded ? (
-                      <span className="text-[10px] uppercase tracking-wider text-success">loaded</span>
-                    ) : null}
-                    {updateAvailable && <span className="text-[10px] uppercase tracking-wider text-accent">update available</span>}
-                    {change && <span className="text-xs text-accent">{change}</span>}
+              <li key={f.file}>
+                <div className="flex items-center gap-3 px-3 py-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm flex flex-wrap items-center gap-x-2">
+                      <span className="min-w-0 break-all">{f.file}</span>
+                      {f.version && <span className="text-xs text-text-muted">{versionTag(f.version)}</span>}
+                      {f.pending_restart ? (
+                        <span className="text-[10px] uppercase tracking-wider text-warning">restart to load</span>
+                      ) : f.loaded ? (
+                        <span className="text-[10px] uppercase tracking-wider text-success">loaded</span>
+                      ) : null}
+                      {f.loaded && f.settings_missing.length > 0 && (
+                        <span className="text-[10px] uppercase tracking-wider text-warning" title={`Missing: ${f.settings_missing.join(', ')}`}>needs settings</span>
+                      )}
+                      {updateAvailable && <span className="text-[10px] uppercase tracking-wider text-accent">update available</span>}
+                      {change && <span className="text-xs text-accent">{change}</span>}
+                    </div>
+                    <div className="text-xs text-text-muted truncate">
+                      {f.error ? <span className="text-danger">{f.error}</span> : f.url ?? (f.by_agent ? 'Written by your agent.' : 'Copied in by hand (no update source).')}
+                      {upd?.error && <span className="text-danger"> · {upd.error}</span>}
+                    </div>
                   </div>
-                  <div className="text-xs text-text-muted truncate">
-                    {f.error ? <span className="text-danger">{f.error}</span> : f.url ?? (f.by_agent ? 'Written by your agent.' : 'Copied in by hand (no update source).')}
-                    {upd?.error && <span className="text-danger"> · {upd.error}</span>}
-                  </div>
-                </div>
-                {updateAvailable && (
+                  {hasSettings && (
+                    <Button
+                      size="sm"
+                      variant={settingsOpen === f.file ? 'primary' : 'default'}
+                      aria-expanded={settingsOpen === f.file}
+                      aria-label={`Settings of ${f.file}`}
+                      title="Settings"
+                      onClick={() => setSettingsOpen((open) => (open === f.file ? null : f.file))}
+                    >
+                      <SlidersHorizontal className="w-3 h-3" />
+                    </Button>
+                  )}
+                  {updateAvailable && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={busy !== null}
+                      onClick={() => void run(f.file, () => updatePluginFile(f.file), `${f.file} updated.`, `Could not update ${f.file}`)}
+                    >
+                      Update
+                    </Button>
+                  )}
                   <Button
                     size="sm"
-                    variant="primary"
+                    variant="danger"
                     disabled={busy !== null}
-                    onClick={() => void run(f.file, () => updatePluginFile(f.file), `${f.file} updated.`, `Could not update ${f.file}`)}
+                    aria-label={`Remove ${f.file}`}
+                    title="Remove"
+                    onClick={() => {
+                      if (window.confirm(`Remove ${f.file}? Its settings are deleted with it; its data (plugin state) is kept.`)) {
+                        void run(f.file, () => removePluginFile(f.file), `${f.file} removed.`, `Could not remove ${f.file}`);
+                      }
+                    }}
                   >
-                    Update
+                    <Trash2 className="w-3 h-3" />
                   </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="danger"
-                  disabled={busy !== null}
-                  aria-label={`Remove ${f.file}`}
-                  title="Remove"
-                  onClick={() => {
-                    if (window.confirm(`Remove ${f.file}? Its data (plugin state) is kept.`)) {
-                      void run(f.file, () => removePluginFile(f.file), `${f.file} removed.`, `Could not remove ${f.file}`);
-                    }
-                  }}
-                >
-                  <Trash2 className="w-3 h-3" />
-                </Button>
+                </div>
+                {hasSettings && settingsOpen === f.file && <PluginSettings file={f.file} onSaved={load} />}
               </li>
             );
           })}

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Plugins have settings of their own.** A plugin declares what it needs
+  to reach the thing it drives (an address, an account, a password, an API
+  key) with `registry.registerSettings`, and reads it when a tool runs with
+  `registry.settings.get` / `require`. The owner enters the values on the
+  dashboard's Plugins page (a sliders button per plugin, "needs settings"
+  while a required one is missing); a saved value applies to the next call,
+  without a restart. The settings are the plugin's: they never go into
+  Shinobi's own settings file, only the owner can change them (an agent
+  token cannot), and removing the plugin deletes them. A secret is stored
+  sealed (AES-256-GCM, key in `<config dir>/secret.key`), so neither the
+  database nor a `shinobi sync` snapshot holds it readable. Migration 0030
+  adds the `plugin_settings` table. `shinobi plugin check` lists a plugin's
+  settings and takes `--set <setting>=<value>`; the guide `propose_plugin`
+  hands to agents now asks for settings instead of `process.env`.
+
 ### Changed
 
 - **The README opens with both sides of Shinobi**: memory for agents, and one

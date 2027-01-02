@@ -14,9 +14,9 @@ const NOT_NEEDED = /\n## Publishing your own catalog\n[\s\S]*?(?=\n## )/;
 const STEPS = [
   'What the user wished for on the Plugins page and nobody has made yet is in `wishes` (left out when there is none). When they speak of their wish and there are several, ask which one; pass its id as wish_id together with the code.',
   'Ask the user first what is not clear: what it should do, when, what they want to see, and where. Do not guess at something they would notice.',
-  'Read the guide and write the plugin as ONE .mjs file. What it has to remember goes into registry.state. A setting the user may want to change is a form on its page. A password or an API key is never in the code: read it from process.env, and tell the user which variable to set on the server.',
+  'Read the guide and write the plugin as ONE .mjs file. What it has to remember goes into registry.state. A setting the user may want to change is a form on its page. What it needs to reach a service (an address, an account, a password, an API key) is never in the code: declare it with registry.registerSettings (secret: true for a password or a key), read it with registry.settings.require when a tool runs, and tell the user to enter it on the Plugins page.',
   'Keep it small and readable: the user looks at the code before installing it. Do only what was asked for.',
-  'Try it: save it and run `npx -y @shinobiapps/shinobi plugin check <file>` (`shinobi plugin check <file>` where Shinobi is installed). It loads the plugin in a throwaway Shinobi and shows its tools, pages and errors; `--call <tool> name=value` runs a tool. Fix what it reports.',
+  'Try it: save it and run `npx -y @shinobiapps/shinobi plugin check <file>` (`shinobi plugin check <file>` where Shinobi is installed). It loads the plugin in a throwaway Shinobi and shows its tools, pages and errors; `--set <setting>=<value>` enters a setting and `--call <tool> name=value` runs a tool. Fix what it reports.',
   'Call propose_plugin with name, title, description and code. Nothing runs yet. Tell the user in a few plain sentences what it will do and what it touches, and that it waits on the Plugins page of the dashboard, where they install it and restart Shinobi.',
 ];
 

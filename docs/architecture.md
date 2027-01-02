@@ -37,7 +37,7 @@ shinobi/
 │   └── services/
 │       ├── embedding/            providers (local, ollama, openai, voyage), detection, storage, backfill
 │       ├── dead-ends/            ranking (find), suggestions, dependency and staleness checks
-│       ├── plugins/              discovery, registry, read-only API, pages, schedules, notifications, file installs
+│       ├── plugins/              discovery, registry, read-only API, pages, schedules, notifications, settings, file installs
 │       ├── hooks/claude-code.ts  answers the Claude Code hook
 │       ├── github/webhook.ts     the GitHub webhook
 │       ├── push/                 web push: VAPID keys, sending, devices that stopped confirming

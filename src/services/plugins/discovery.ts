@@ -23,6 +23,11 @@ export function userPluginsDir(): string {
   return join(configDir(), 'plugins');
 }
 
+/** The name a plugin file loads under: "user/adguard" for adguard.mjs. */
+export function pluginNameOf(file: string): string {
+  return `user/${file.replace(/\.m?js$/, '')}`;
+}
+
 export async function discoverPlugins(): Promise<PluginCandidate[]> {
   const dir = userPluginsDir();
   if (!existsSync(dir)) return [];
@@ -39,7 +44,7 @@ export async function discoverPlugins(): Promise<PluginCandidate[]> {
     }
     if (!stats.isFile()) continue;
     out.push({
-      name: `user/${entry.replace(/\.(m?js)$/, '')}`,
+      name: pluginNameOf(entry),
       source: 'user',
       module_path: pathToFileURL(full).href,
     });
