@@ -6,6 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 
+import { closeDb, getDb } from '../../lib/db.js';
+import { applyPendingMigrations } from '../../lib/migrations.js';
+import { writePluginSettings } from '../../models/plugin_settings.js';
+
 import {
   checkPluginUpdates,
   checkPluginUrl,
@@ -35,6 +39,9 @@ const served: Record<string, string> = {};
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'shinobi-plugin-files-'));
   process.env.SHINOBI_PLUGINS_DIR = dir;
+  // Removing a plugin deletes its settings: a database of this test's own, never the owner's.
+  process.env.SHINOBI_DB_PATH = join(dir, 'test.db');
+  applyPendingMigrations();
   srv = http.createServer((req, res) => {
     const path = req.url ?? '';
     hits[path] = (hits[path] ?? 0) + 1;
@@ -94,6 +101,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  closeDb();
   srv.closeAllConnections();
   await new Promise<void>((r) => srv.close(() => r()));
   rmSync(dir, { recursive: true, force: true });
@@ -141,7 +149,10 @@ describe('install / update / remove', () => {
     expect((await checkPluginUpdates())[0]?.update_available).toBe(false);
 
     expect(listPluginFiles().map((p) => p.file)).toEqual(['shinobi-plugin-demo.mjs']);
+    writePluginSettings('user/shinobi-plugin-demo', [{ key: 'url', value: 'http://192.0.2.10', secret: false }]);
+    writePluginSettings('user/other', [{ key: 'url', value: 'http://192.0.2.11', secret: false }]);
     expect(removePluginFile('shinobi-plugin-demo.mjs')).toBe(true);
+    expect(getDb().prepare('SELECT plugin FROM plugin_settings').all()).toEqual([{ plugin: 'user/other' }]);
     expect(existsSync(join(dir, 'shinobi-plugin-demo.mjs'))).toBe(false);
     expect(listPluginFiles()).toEqual([]);
     expect(() => removePluginFile('../escape.mjs')).toThrow(/invalid plugin file name/);

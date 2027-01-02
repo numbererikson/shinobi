@@ -113,7 +113,7 @@ export function whatItTouches(code: string): PluginTouches {
   if (/\beval\s*\(|\bnew\s+Function\b|\bimport\(\s*[^'"\s)]/.test(code) || uses('vm')) note(true, 'Builds code and runs it.');
   if (uses('fs', 'fs/promises')) note(true, 'Reads or writes files on the server.');
   if (uses('sqlite')) note(true, 'Opens a database file.');
-  if (/\bprocess\s*(?:\.|\[\s*['"])env\b/.test(code)) note(true, "Reads the server's settings, which can hold passwords and keys.");
+  if (/\bprocess\s*(?:\.|\[\s*['"])env\b/.test(code)) note(true, "Reads Shinobi's own settings (the server's environment), which can hold passwords and keys.");
   const hosts = [...new Set([...code.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]!.toLowerCase()))].filter((h) => h !== 'www.w3.org');
   if (/\bfetch\s*\(|\bWebSocket\b/.test(code) || uses('http', 'https', 'net', 'tls', 'dgram', 'http2')) {
     note(false, hosts.length > 0 ? `Goes online: ${hosts.slice(0, 6).join(', ')}${hosts.length > 6 ? ' and others' : ''}.` : 'Goes online, to an address that is not written in the code.');
@@ -122,6 +122,7 @@ export function whatItTouches(code: string): PluginTouches {
   if (/\.notify\s*\(/.test(code)) note(false, 'Sends notifications to your devices.');
   if (/\.brief\s*\(/.test(code)) note(false, 'Adds lines to the morning brief.');
   if (/\.registerPage\s*\(/.test(code)) note(false, 'Adds a page to the dashboard.');
+  if (/\.registerSettings\s*\(/.test(code)) note(false, 'Asks you for settings of its own on the Plugins page.');
   const tools = [...new Set([...code.matchAll(/\bname\s*:\s*['"`](plugin_[a-z][a-z0-9_]*)['"`]/g)].map((m) => m[1]!))];
   return { tools, notes };
 }

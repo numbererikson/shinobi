@@ -154,9 +154,10 @@ describe('what the owner is told about the code', () => {
     expect(said("fetch('https://api.example.com/v1'); fetch(`https://example.org/${x}`)")).toBe('Goes online: api.example.com, example.org.');
     expect(said('fetch(url)')).toContain('not written in the code');
     expect(said('const s = `<svg xmlns="http://www.w3.org/2000/svg">`')).toBe('');
-    const all = whatItTouches("registry.registerTool({ name: 'plugin_x_do' }); registry.registerPage({}); registry.schedule({}); registry.notify({}); registry.brief({})");
+    const all = whatItTouches("registry.registerTool({ name: 'plugin_x_do' }); registry.registerPage({}); registry.schedule({}); registry.notify({}); registry.brief({}); registry.registerSettings([])");
     expect(all.tools).toEqual(['plugin_x_do']);
-    expect(all.notes).toHaveLength(4);
+    expect(all.notes).toHaveLength(5);
+    expect(all.notes.map((n) => n.text)).toContain('Asks you for settings of its own on the Plugins page.');
     expect(all.notes.every((n) => !n.careful)).toBe(true);
     expect(whatItTouches(code())).toEqual({ tools: [], notes: [] });
   });

@@ -119,8 +119,9 @@ instead of blocking a fix that may now work.
   sign-ins. The public catalog has plugins for music (MPD), AdGuard Home,
   reminders, bodyweight training and a Minecraft world; `/mcp/home` offers
   them without the development tools, for a phone.
-- **Plugins.** A single `.js` file adds your own tools, dashboard pages and
-  scheduled jobs ([docs/plugins.md](docs/plugins.md)). You do not have to
+- **Plugins.** A single `.js` file adds your own tools, dashboard pages,
+  scheduled jobs and settings of its own, entered on the Plugins page with
+  passwords stored sealed ([docs/plugins.md](docs/plugins.md)). You do not have to
   write it: tell your agent "make me a Shinobi plugin that …", look at what it
   wrote on the Plugins page, and install it there.
 
@@ -313,7 +314,7 @@ shinobi <command> [options]
                                 Take the next task, run a worker on it, repeat
   swarm --agents N [--project N] [--once|--drain] [--no-worktree] [--keep-worktrees]
                                 N dispatch loops, each in its own git worktree
-  plugin check <file> [--call <tool> [name=value ...]] [--run <schedule>]
+  plugin check <file> [--set <setting>=<value>] [--call <tool> [name=value ...]] [--run <schedule>]
                                 Try a plugin file without installing it
 
   --version, -v                 Print the version

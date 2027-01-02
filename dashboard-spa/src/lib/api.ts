@@ -733,6 +733,29 @@ export interface PluginFileInfo {
   version?: string | null;
   /** An agent wrote it (propose_plugin): it came from no address. */
   by_agent?: boolean;
+  /** How many settings the loaded plugin declares. */
+  settings_declared: number;
+  /** Labels of its required settings that have no value yet. */
+  settings_missing: string[];
+}
+
+export type PluginSettingValue = string | number | boolean;
+
+/** One setting of a plugin; a secret's value never comes back, only whether one is stored. */
+export interface PluginSetting {
+  key: string;
+  label: string;
+  description?: string;
+  kind: 'text' | 'url' | 'number' | 'boolean' | 'select';
+  secret?: boolean;
+  required?: boolean;
+  default?: PluginSettingValue;
+  placeholder?: string;
+  options?: { value: string; label: string }[];
+  set: boolean;
+  value: PluginSettingValue | null;
+  /** Stored, but the database was restored without its secret.key: enter it again. */
+  unreadable: boolean;
 }
 
 /** A plugin an agent wrote that waits for the owner. */
@@ -808,6 +831,15 @@ export function checkPluginUpdates(): Promise<{ updates: PluginUpdateCheck[] }> 
 
 export function updatePluginFile(file: string): Promise<PluginFileActionResponse> {
   return jsonFetch('/api/plugins/update', { method: 'POST', body: JSON.stringify({ file }) });
+}
+
+export function getPluginSettings(file: string): Promise<{ plugin: string; settings: PluginSetting[] }> {
+  return jsonFetch(`/api/plugins/files/${encodeURIComponent(file)}/settings`);
+}
+
+/** null clears a value; a key left out stays as it is. */
+export function savePluginSettings(file: string, values: Record<string, PluginSettingValue | null>): Promise<{ ok: boolean; error?: string; settings: PluginSetting[] }> {
+  return jsonFetch(`/api/plugins/files/${encodeURIComponent(file)}/settings`, { method: 'PUT', body: JSON.stringify({ values }) });
 }
 
 export function removePluginFile(file: string): Promise<PluginFileActionResponse> {

@@ -129,6 +129,12 @@ catalog is a list of addresses, not an endorsement.
 - **Plugins** page → **Loaded at last startup**: every plugin the server
   process found, the tools it registered and any load error. Under
   `shinobi dashboard` this list is empty, because that process loads none.
+- **Plugins** page → **Plugins on this server**: a plugin that declares
+  settings (an address, an account, a password) has a sliders button that
+  opens its form, and "needs settings" while a required one is missing. A
+  saved value applies to the plugin's next call, without a restart. A
+  secret is never shown again once saved. Removing the plugin deletes its
+  settings; its data (plugin state) is kept.
 - **Settings & modules** → **Modules**: each loaded plugin is a module you
   can switch off. Its tools then leave the tool list, its pages leave the
   sidebar, its schedules stop and its notifications are not sent. Its data

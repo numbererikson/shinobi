@@ -22,6 +22,16 @@ import { findPlugin, recordPlugin } from './state.js';
 import { registerPluginPage, type PluginPageDef } from './pages.js';
 import { registerPluginSchedule, validateScheduleDef, type PluginScheduleDef } from './schedules.js';
 import { registerBriefSection, validateBriefSection, type BriefSectionDef } from '../brief/brief.js';
+import {
+  createSettingsReader,
+  declaredSettings,
+  registerPluginSettings,
+  saveSettings,
+  validateSettingDefs,
+  type DeclaredSetting,
+  type PluginSettingDef,
+  type PluginSettingsReader,
+} from './settings.js';
 
 const PLUGIN_TOOL_NAME = /^plugin_[a-z][a-z0-9_]*$/;
 
@@ -70,6 +80,16 @@ export interface PluginRegistry {
    * Plugins written for older hosts should check `typeof registry.brief`.
    */
   brief(def: BriefSectionDef): void;
+  /**
+   * Declare the settings this plugin needs (an address, an account, a
+   * password, an API key). The owner enters them on the dashboard's Plugins
+   * page; Shinobi keeps them for this plugin, a secret sealed, and deletes
+   * them when the plugin is removed. Call once, while registering. Plugins
+   * written for older hosts should check `typeof registry.registerSettings`.
+   */
+  registerSettings(defs: PluginSettingDef[]): void;
+  /** Read the declared settings when a tool runs: a change on the Plugins page applies without a restart. */
+  settings: PluginSettingsReader;
   /** Durable, SQLite-backed state scoped to this plugin. */
   state: PluginStateStore;
 }
@@ -92,6 +112,10 @@ type PluginModule = {
 function buildPluginRegistry(pluginName: string, api: ShinobiApi): PluginRegistry {
   return {
     state: scopedPluginState(pluginName),
+    settings: createSettingsReader(pluginName, () => declaredSettings(pluginName)),
+    registerSettings(defs) {
+      registerPluginSettings(pluginName, defs);
+    },
     registerTool(def) {
       if (!PLUGIN_TOOL_NAME.test(def.name)) {
         throw new Error(
@@ -132,8 +156,9 @@ export interface InProcessRegistryOptions {
  * In-process registry for tests and smoke harnesses. Unlike the discovery path
  * it collects tools, pages and schedules locally (instead of mutating the global
  * registries), validates them the same way, and exposes scoped, real
- * SQLite-backed state. `runSchedule` fires a schedule on demand and
- * `runPushAction` presses a notification button by its token.
+ * SQLite-backed state and settings. `runSchedule` fires a schedule on demand,
+ * `runPushAction` presses a notification button by its token, and
+ * `saveSettings` enters settings as the owner would on the Plugins page.
  */
 export function createInProcessRegistry(
   pluginName: string,
@@ -148,13 +173,20 @@ export function createInProcessRegistry(
   call: (name: string, args?: Record<string, unknown>) => Promise<unknown>;
   runSchedule: (id: string) => Promise<unknown>;
   runPushAction: (token: string) => Promise<PushActionResult>;
+  saveSettings: (values: Record<string, unknown>) => void;
 } {
   const tools = new Map<string, PluginToolDef>();
   const pages = new Map<string, PluginPageDef>();
   const schedules = new Map<string, PluginScheduleDef>();
   const briefs = new Map<string, BriefSectionDef>();
+  let settings: DeclaredSetting[] | null = null;
   const registry: PluginRegistry = {
     state: scopedPluginState(pluginName),
+    settings: createSettingsReader(pluginName, () => settings),
+    registerSettings(defs) {
+      if (settings) throw new Error(`plugin '${pluginName}': registerSettings may be called once`);
+      settings = validateSettingDefs(pluginName, defs);
+    },
     registerTool(def) {
       if (!PLUGIN_TOOL_NAME.test(def.name)) {
         throw new Error(
@@ -204,7 +236,11 @@ export function createInProcessRegistry(
       const def = plugin === pluginName ? tools.get(tool) : undefined;
       return def ? checked(def) : null;
     });
-  return { registry, tools, pages, schedules, briefs, call, runSchedule, runPushAction };
+  const saveOwnerSettings = (values: Record<string, unknown>): void => {
+    if (!settings) throw new Error(`plugin '${pluginName}' declared no settings`);
+    saveSettings(pluginName, settings, values);
+  };
+  return { registry, tools, pages, schedules, briefs, call, runSchedule, runPushAction, saveSettings: saveOwnerSettings };
 }
 
 export async function loadDiscoveredPlugins(): Promise<void> {

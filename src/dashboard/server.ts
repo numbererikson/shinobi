@@ -64,6 +64,8 @@ import {
   restartNeeded,
   updatePluginFile,
 } from '../services/plugins/files.js';
+import { pluginNameOf } from '../services/plugins/discovery.js';
+import { declaredSettings, describeSettings, saveSettings } from '../services/plugins/settings.js';
 import { DEVELOPMENT, knownModuleIds, listModules, moduleOfTool, setModuleEnabled } from '../services/modules.js';
 import { allTools } from '../server/tools/registry.js';
 import {
@@ -927,6 +929,37 @@ function buildApp(auth?: AuthMiddlewareOptions, opts?: BuildAppOptions): Hono {
     } catch (err) {
       return c.json({ ok: false, error: errorText(err) }, 400);
     }
+  });
+
+  // A plugin's settings (Plugins page → Settings): behind the dashboard's own
+  // sign-in, so an agent token can neither read nor change them. A secret's
+  // value is never sent back, only whether one is stored.
+  app.get('/api/plugins/files/:file/settings', (c) => {
+    const plugin = pluginNameOf(c.req.param('file'));
+    const defs = declaredSettings(plugin);
+    if (!defs) return c.json({ error: 'this plugin is not loaded or declares no settings' }, 404);
+    return c.json({ plugin, settings: describeSettings(plugin, defs) });
+  });
+
+  app.put('/api/plugins/files/:file/settings', async (c) => {
+    const plugin = pluginNameOf(c.req.param('file'));
+    const defs = declaredSettings(plugin);
+    if (!defs) return c.json({ ok: false, error: 'this plugin is not loaded or declares no settings' }, 404);
+    let body: { values?: unknown };
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ ok: false, error: 'invalid JSON body' }, 400);
+    }
+    if (!body.values || typeof body.values !== 'object' || Array.isArray(body.values)) {
+      return c.json({ ok: false, error: 'values (an object) required' }, 400);
+    }
+    try {
+      saveSettings(plugin, defs, body.values as Record<string, unknown>);
+    } catch (err) {
+      return c.json({ ok: false, error: errorText(err) }, 400);
+    }
+    return c.json({ ok: true, settings: describeSettings(plugin, defs) });
   });
 
   // Plugins the owner wished for, and those an agent wrote (propose_plugin).

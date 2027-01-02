@@ -17,18 +17,24 @@ import { getTool } from '../server/tools/index.js';
 import { renderBriefSections } from '../services/brief/brief.js';
 import { withTimeout } from '../services/plugins/invoke.js';
 import { listPluginPages, renderPluginPage } from '../services/plugins/pages.js';
+import { pluginNameOf } from '../services/plugins/discovery.js';
 import { listPluginSchedules, runPluginSchedule } from '../services/plugins/schedules.js';
+import { declaredSettings, saveSettings } from '../services/plugins/settings.js';
 import { findPlugin } from '../services/plugins/state.js';
 
 const CALL_TIMEOUT_MS = 30_000;
 const MAX_SHOWN = 4_000;
 
-/** Something to do with the loaded plugin: run a tool (its values are text: the schema says what they mean), or a schedule. */
-export type CheckStep = { call: string; args: Record<string, string> } | { run: string };
+/**
+ * Something to do with the loaded plugin: enter a setting as the owner would
+ * on the Plugins page, run a tool (its values are text: the schema says what
+ * they mean), or run a schedule.
+ */
+export type CheckStep = { set: string; value: string } | { call: string; args: Record<string, string> } | { run: string };
 
 export type ParsedCheck = { ok: true; file: string; steps: CheckStep[] } | { ok: false; error: string };
 
-/** `<file> [--call <tool> [name=value ...]]... [--run <schedule>]...` */
+/** `<file> [--set <setting>=<value>]... [--call <tool> [name=value ...]]... [--run <schedule>]...` */
 export function parsePluginCheck(argv: readonly string[]): ParsedCheck {
   const [file, ...rest] = argv;
   if (!file || file.startsWith('-')) return { ok: false, error: 'missing the plugin file' };
@@ -36,8 +42,14 @@ export function parsePluginCheck(argv: readonly string[]): ParsedCheck {
   for (let i = 0; i < rest.length; i++) {
     const option = rest[i]!;
     const value = rest[i + 1];
-    if ((option !== '--call' && option !== '--run') || value === undefined) return { ok: false, error: `unexpected "${option}"` };
+    if ((option !== '--call' && option !== '--run' && option !== '--set') || value === undefined) return { ok: false, error: `unexpected "${option}"` };
     i++;
+    if (option === '--set') {
+      const eq = value.indexOf('=');
+      if (eq < 1) return { ok: false, error: `--set "${value}" is not setting=value` };
+      steps.push({ set: value.slice(0, eq), value: value.slice(eq + 1) });
+      continue;
+    }
     if (option === '--run') {
       steps.push({ run: value });
       continue;
@@ -96,7 +108,7 @@ export async function pluginCheck(file: string, steps: readonly CheckStep[] = []
   const problems: string[] = [];
   try {
     await initToolRuntime();
-    const plugin = findPlugin(`user/${name.replace(/\.m?js$/, '')}`);
+    const plugin = findPlugin(pluginNameOf(name));
     if (!plugin || plugin.error) {
       print(`${name} does not load: ${plugin?.error ?? 'it was not found'}`);
       return false;
@@ -114,6 +126,15 @@ export async function pluginCheck(file: string, steps: readonly CheckStep[] = []
       else if (schema.additionalProperties !== false) problems.push(`${tool}: set additionalProperties: false in inputSchema, so a misspelled argument is refused`);
     }
 
+    const settings = declaredSettings(plugin.name);
+    if (settings) {
+      print(`\nSettings (${settings.length}), entered on the Plugins page`);
+      for (const s of settings) {
+        const traits = [s.kind, ...(s.secret ? ['secret'] : []), ...(s.required ? ['required'] : []), ...(s.default !== undefined ? [`default ${JSON.stringify(s.default)}`] : [])];
+        print(`  ${s.key}: ${s.label} (${traits.join(', ')})`);
+      }
+    }
+
     // A page has to work before there is anything to show, which is how the owner sees it first.
     const pages = listPluginPages();
     for (const page of pages) {
@@ -128,6 +149,17 @@ export async function pluginCheck(file: string, steps: readonly CheckStep[] = []
     }
 
     for (const step of steps) {
+      if ('set' in step) {
+        try {
+          if (!settings) throw new Error('the plugin declares no settings');
+          saveSettings(plugin.name, settings, { [step.set]: step.value });
+          const shownValue = settings.find((s) => s.key === step.set)?.secret ? '(secret)' : JSON.stringify(step.value);
+          print(`\nSet ${step.set} = ${shownValue}`);
+        } catch (err) {
+          problems.push(`--set ${step.set}: ${errorText(err)}`);
+        }
+        continue;
+      }
       if ('run' in step) {
         try {
           print(`\nRan schedule ${step.run}\n${indent(shown(await runPluginSchedule(plugin.name, step.run)))}`);

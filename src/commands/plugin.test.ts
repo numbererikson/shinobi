@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { resetBriefSections } from '../services/brief/brief.js';
 import { resetPluginPages } from '../services/plugins/pages.js';
 import { resetPluginSchedules } from '../services/plugins/schedules.js';
+import { resetPluginSettings } from '../services/plugins/settings.js';
 import { resetPluginState } from '../services/plugins/state.js';
 import { parsePluginCheck, pluginCheck, type CheckStep } from './plugin.js';
 
@@ -28,6 +29,7 @@ beforeEach(() => {
   resetPluginState();
   resetPluginPages();
   resetPluginSchedules();
+  resetPluginSettings();
   resetBriefSections();
 });
 
@@ -110,14 +112,49 @@ describe('plugin check', () => {
   });
 });
 
+describe('plugin check with settings', () => {
+  it('lists the settings, enters them as the owner would, and keeps a secret out of the output', async () => {
+    const { ok, text } = await check(
+      'gate',
+      plugin(`
+        registry.registerSettings([
+          { key: 'url', label: 'Address', kind: 'url', required: true },
+          { key: 'password', label: 'Password', secret: true, required: true },
+          { key: 'port', label: 'Port', kind: 'number', default: 80 },
+        ]);
+        ${tool('plugin_gate_where', "() => registry.settings.require('url') + ':' + registry.settings.get('port') + ' ' + registry.settings.require('password').length")}`),
+      [{ call: 'plugin_gate_where', args: {} }, { set: 'url', value: 'http://192.0.2.10' }, { set: 'password', value: 'gate-pass-example' }, { call: 'plugin_gate_where', args: {} }],
+    );
+    expect(text).toContain('Settings (3), entered on the Plugins page');
+    expect(text).toContain('url: Address (url, required)');
+    expect(text).toContain('password: Password (text, secret, required)');
+    expect(text).toContain('port: Port (number, default 80)');
+    expect(text).toContain('Set url = "http://192.0.2.10"');
+    expect(text).toContain('Set password = (secret)');
+    expect(text).toContain('http://192.0.2.10:80 17');
+    expect(text).not.toContain('gate-pass-example');
+    // The first call, before the settings were entered, is the one problem.
+    expect(ok).toBe(false);
+    expect(text).toContain('needs "Address": enter it on the Plugins page');
+  });
+
+  it('says when a setting is wrong or the plugin declares none', async () => {
+    const declared = await check('typed', plugin(`registry.registerSettings([{ key: 'port', label: 'Port', kind: 'number' }]);`), [{ set: 'port', value: 'ten' }, { set: 'colour', value: 'red' }]);
+    expect(declared.text).toContain('--set port: Port: must be a number');
+    expect(declared.text).toContain("--set colour: typed has no setting 'colour'");
+    const none = await check('plain', plugin(tool('plugin_plain_x')), [{ set: 'url', value: 'http://192.0.2.10' }]);
+    expect(none.text).toContain('--set url: the plugin declares no settings');
+  });
+});
+
 describe('the command line', () => {
   it('reads the steps in order', () => {
-    expect(parsePluginCheck(['a.mjs', '--call', 'plugin_a_b', 'text=Buy milk', 'when=a=b', '--run', 'tick', '--call', 'plugin_a_c'])).toEqual({
+    expect(parsePluginCheck(['a.mjs', '--set', 'url=http://192.0.2.10/?a=b', '--call', 'plugin_a_b', 'text=Buy milk', 'when=a=b', '--run', 'tick', '--call', 'plugin_a_c'])).toEqual({
       ok: true,
       file: 'a.mjs',
-      steps: [{ call: 'plugin_a_b', args: { text: 'Buy milk', when: 'a=b' } }, { run: 'tick' }, { call: 'plugin_a_c', args: {} }],
+      steps: [{ set: 'url', value: 'http://192.0.2.10/?a=b' }, { call: 'plugin_a_b', args: { text: 'Buy milk', when: 'a=b' } }, { run: 'tick' }, { call: 'plugin_a_c', args: {} }],
     });
-    for (const bad of [[], ['--call', 'x'], ['a.mjs', '--call'], ['a.mjs', '--other', 'x'], ['a.mjs', 'x=1'], ['a.mjs', '--call', 't', 'novalue'], ['a.mjs', '--call', 't', '=x']]) {
+    for (const bad of [[], ['--call', 'x'], ['a.mjs', '--call'], ['a.mjs', '--other', 'x'], ['a.mjs', 'x=1'], ['a.mjs', '--call', 't', 'novalue'], ['a.mjs', '--call', 't', '=x'], ['a.mjs', '--set'], ['a.mjs', '--set', 'novalue'], ['a.mjs', '--set', '=x']]) {
       expect(parsePluginCheck(bad).ok, bad.join(' ')).toBe(false);
     }
   });

@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { userPluginsDir } from './discovery.js';
+import { deletePluginSettings } from '../../models/plugin_settings.js';
+import { pluginNameOf, userPluginsDir } from './discovery.js';
+import { declaredSettings, missingSettings } from './settings.js';
 import { listLoadedPlugins } from './state.js';
 
 /**
@@ -52,6 +54,10 @@ export interface PluginFile {
   error: string | null;
   /** The file changed after this server started: a restart loads it. */
   pending_restart: boolean;
+  /** How many settings the loaded plugin declares (its Settings form on the Plugins page). */
+  settings_declared: number;
+  /** Labels of its required settings that have no value yet. */
+  settings_missing: string[];
 }
 
 export interface CatalogEntry {
@@ -336,6 +342,8 @@ export function removePluginFile(file: string): boolean {
     delete m[file];
     writeManifest(m);
   }
+  // Its settings (an address, a password) are the plugin's: they go with it.
+  deletePluginSettings(pluginNameOf(file));
   if (existed) removedSinceStart = true;
   return existed;
 }
@@ -349,7 +357,9 @@ export function listPluginFiles(): PluginFile[] {
     .filter((f) => FILE_NAME.test(f))
     .sort()
     .map((file) => {
-      const info = loaded.find((p) => p.name === `user/${file.replace(/\.m?js$/, '')}`);
+      const name = pluginNameOf(file);
+      const info = loaded.find((p) => p.name === name);
+      const settings = declaredSettings(name) ?? [];
       let mtime = 0;
       try {
         mtime = statSync(join(dir, file)).mtimeMs;
@@ -367,6 +377,8 @@ export function listPluginFiles(): PluginFile[] {
         loaded: Boolean(info && !info.error),
         error: info?.error ?? null,
         pending_restart: mtime > STARTED_AT || !info,
+        settings_declared: settings.length,
+        settings_missing: missingSettings(name, settings),
       };
     });
 }

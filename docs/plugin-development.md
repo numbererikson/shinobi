@@ -44,10 +44,11 @@ sent. Everything that is wrong is listed at the end, and the exit code is 1.
 
 | Option | What it does |
 | --- | --- |
+| `--set <setting>=<value>` | Enters one of the plugin's [settings](#settings-registryregistersettings), as the owner would on the Plugins page. A secret is not printed. |
 | `--call <tool> [name=value ...]` | Runs a tool. Values are text; the tool's schema turns them into numbers and so on. |
 | `--run <schedule>` | Runs a schedule now. |
 
-Both can be repeated and run in the order given; pages are drawn after them.
+All three can be repeated and run in the order given; pages are drawn after them.
 Without Shinobi installed: `npx -y @shinobiapps/shinobi plugin check …`.
 
 ## Naming
@@ -172,8 +173,67 @@ MCP tool registry:
 
 - `call(name, args)` runs a tool.
 - `runSchedule(id)` fires a schedule now.
+- `saveSettings(values)` enters settings as the owner would on the Plugins page.
 - `send` replaces web push delivery, so a test can capture what `notify` sent;
   `runPushAction(token)` then presses one of its buttons by token.
+
+## Settings (`registry.registerSettings`)
+
+What a plugin needs to reach the thing it drives (an address, an account, a
+password, an API key) is a setting of that plugin. Declare the settings while
+registering; the owner enters them on the dashboard's **Plugins** page (the
+sliders button next to the plugin), and the plugin reads them when a tool runs:
+
+```js
+export default function register(registry) {
+  registry.registerSettings([
+    { key: 'url', label: 'Address', kind: 'url', required: true, placeholder: 'http://192.0.2.10:3000' },
+    { key: 'user', label: 'User', default: 'admin' },
+    { key: 'password', label: 'Password', secret: true, required: true },
+  ]);
+  registry.registerTool({
+    name: 'plugin_gate_status',
+    description: 'Is the gate open?',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    handler: async () => {
+      const url = registry.settings.require('url');
+      const auth = `${registry.settings.get('user')}:${registry.settings.require('password')}`;
+      const res = await fetch(`${url}/status`, { headers: { Authorization: `Basic ${btoa(auth)}` } });
+      return await res.json();
+    },
+  });
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `key` | What the plugin reads it by: lowercase letters, digits and `_`. |
+| `label`, `description`, `placeholder` | What the form shows. |
+| `kind` | `text` (default), `url` (http or https), `number`, `boolean`, `select` with `options: [{ value, label }]`. |
+| `secret` | A password or a key (text or url only): stored sealed, never shown or sent back once saved. |
+| `required` | The plugin cannot work without it; the Plugins page marks the plugin "needs settings". |
+| `default` | Used while nothing is entered (not for a secret). |
+
+- `registry.settings.get(key)` returns what the owner entered, else the
+  default, else `null`. `registry.settings.require(key)` throws instead of
+  returning `null`, with a message that tells the user where to enter the
+  value; a tool can let that error reach the agent as it is.
+- Read the settings in the handler, not once in `register`: a value saved on
+  the Plugins page applies to the next call, without a restart.
+- A plugin only reads its settings; only the owner changes them, from the
+  dashboard (an agent token cannot). Values are checked against the
+  declaration when they are saved: a wrong address or a number that is not
+  one is refused with the setting's label.
+- They belong to the plugin: removing the plugin deletes them, and they never
+  go into Shinobi's own settings file. A secret is sealed with the key in
+  `<config dir>/secret.key`, so the database and a `shinobi sync` snapshot of
+  it do not hold it readable; a database restored without that key asks for
+  the secret again.
+- `registerSettings` may be called once. A plugin written for older hosts
+  checks `typeof registry.registerSettings` first.
+
+Do not read passwords and keys from `process.env`: that is Shinobi's own
+configuration, and the owner would have to set it on the server and restart.
 
 ## Dashboard pages (`registry.registerPage`)
 

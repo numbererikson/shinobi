@@ -71,7 +71,7 @@ Commands:
   token create <name>             Create an agent token (for /mcp and the Claude Code hook only); shown once
   token list                      List agent tokens and when each was last used
   token revoke <id>               Withdraw an agent token
-  plugin check <file> [--call <tool> [name=value ...]] [--run <schedule>]
+  plugin check <file> [--set <setting>=<value>] [--call <tool> [name=value ...]] [--run <schedule>]
                                   Try a plugin file in a throwaway Shinobi: what it adds, and what is wrong with it
   cost ingest [--since H]         Parse Claude Code transcripts under ~/.claude/projects/ and upsert per-session AI token cost (USD)
   cost ingest --source <dir>      Override transcript root (e.g. another machine's mirrored directory)
@@ -312,7 +312,7 @@ async function dispatchPlugin(rest: string[]): Promise<void> {
   const [sub, ...args] = rest;
   const parsed = sub === 'check' ? parsePluginCheck(args) : ({ ok: false, error: 'expected "check <file>"' } as const);
   if (!parsed.ok) {
-    stderr.write(`plugin: ${parsed.error}. Use: plugin check <file> [--call <tool> [name=value ...]] [--run <schedule>]\n`);
+    stderr.write(`plugin: ${parsed.error}. Use: plugin check <file> [--set <setting>=<value>] [--call <tool> [name=value ...]] [--run <schedule>]\n`);
     exit(1);
     return;
   }
