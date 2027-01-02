@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { applyPendingMigrations, migrationChecksum } from './migrations.js';
+import { applyPendingMigrations, migrationChecksum, migrationsDir } from './migrations.js';
 
 const LF = 'CREATE TABLE things (\n  id INTEGER PRIMARY KEY\n);\n';
 const CRLF = LF.replace(/\n/g, '\r\n');
@@ -55,5 +55,23 @@ describe('migration checksums do not depend on line endings', () => {
     applyPendingMigrations(db, dir);
     writeFileSync(join(dir, '0001_things.sql'), LF.replace('things', 'other_things'));
     expect(applyPendingMigrations(db, dir).mismatched).toEqual(['0001_things.sql']);
+  });
+});
+
+describe('the shipped migrations', () => {
+  it('drop subtasks.scope_warning_at, and an edit still moves updated_at', () => {
+    const result = applyPendingMigrations(db, migrationsDir());
+    expect(result.mismatched).toEqual([]);
+    expect(result.applied).toContain('0028_drop_subtask_scope_warning.sql');
+
+    const columns = (db.prepare('PRAGMA table_info(subtasks)').all() as { name: string }[]).map((c) => c.name);
+    expect(columns).not.toContain('scope_warning_at');
+    expect(columns).toContain('files_touched');
+
+    const project = db.prepare("INSERT INTO projects (title) VALUES ('P')").run().lastInsertRowid;
+    const task = db.prepare("INSERT INTO subtasks (project_id, title, updated_at) VALUES (?, 'T', '2000-01-01 00:00:00')").run(project).lastInsertRowid;
+    db.prepare("UPDATE subtasks SET files_touched = '[\"a.ts\"]' WHERE id = ?").run(task);
+    const row = db.prepare('SELECT updated_at FROM subtasks WHERE id = ?').get(task) as { updated_at: string };
+    expect(row.updated_at).not.toBe('2000-01-01 00:00:00');
   });
 });

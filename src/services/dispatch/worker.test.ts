@@ -19,7 +19,6 @@ function fakeTask(over: Partial<Subtask> = {}): Subtask {
     claude_session_id: null,
     last_claimed_at: null,
     files_touched: null,
-    scope_warning_at: null,
     embedding: null,
     embedding_provider: null,
     embedding_dims: null,
