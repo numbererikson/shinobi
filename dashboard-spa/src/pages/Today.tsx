@@ -8,6 +8,7 @@ import {
   listAllSessions,
   snapshotTotal,
   type ProjectSnapshot,
+  type TileData,
   type TodayTile,
 } from '../lib/api';
 import { parseServerTime, timeSince } from '../lib/format';
@@ -74,11 +75,11 @@ function PriorityChip({ priority }: { priority: Priority }) {
 }
 
 /** Ten skewed segments: done lit, in progress striped, the rest dark. */
-function Segments({ done, running, total }: { done: number; running: number; total: number }) {
+function Segments({ done, running, total, className }: { done: number; running: number; total: number; className?: string }) {
   const on = total > 0 ? Math.round((done / total) * 10) : 0;
   const run = total > 0 ? Math.min(10 - on, Math.round((running / total) * 10)) : 0;
   return (
-    <div className="hud-segs grid-cols-[repeat(10,14px)] sm:grid-cols-[repeat(10,18px)]" aria-hidden="true">
+    <div className={clsx('hud-segs grid-cols-[repeat(10,14px)] sm:grid-cols-[repeat(10,18px)]', className)} aria-hidden="true">
       {Array.from({ length: 10 }, (_, i) => (
         <i key={i} className={i < on ? 'on' : i < on + run ? 'run' : undefined} />
       ))}
@@ -285,26 +286,54 @@ function DeadEndWindow({ snapshot, project }: { snapshot: ProjectSnapshot | null
   );
 }
 
-function AppTile({ tile }: { tile: TodayTile }) {
-  const [first, ...rest] = tile.lines;
+const TONE_TEXT: Record<NonNullable<TileData['tone']>, string> = { ok: 'text-success', warn: 'text-warning', danger: 'text-danger' };
+
+/** A plugin's tile: figure and unit, caption, lines, progress in ten segments, a bar chart at the bottom. */
+function AppTile({ tile: t }: { tile: TodayTile }) {
+  const d = t.tile;
   const title = (
-    <span className="flex items-center gap-2">
-      {tile.icon && <PluginIcon name={tile.icon} className="w-3.5 h-3.5" />}
-      {tile.module}
+    <span className="flex items-center gap-2 min-w-0">
+      {t.icon && <PluginIcon name={t.icon} className="w-3.5 h-3.5 shrink-0" />}
+      <span className="truncate">{t.module}</span>
     </span>
   );
+  const top = d.bars && d.bars.length > 0 ? Math.max(...d.bars, 1) : 1;
   return (
-    <section className="hud p-4 min-w-0">
-      <h3 className="hud-label text-[11px]">
-        {tile.page ? <Link to={`/apps/${tile.page}`} className="hover:underline">{title}</Link> : title}
-      </h3>
-      {first && <p className="mt-3 text-[17px] font-semibold leading-snug text-text break-words">{first}</p>}
-      {rest.length > 0 && (
-        <ul className="mt-2 space-y-1 text-[13px] text-text-muted">
-          {rest.slice(0, 5).map((l, i) => (
-            <li key={i} className="break-words">{l}</li>
+    <section className={clsx('hud p-4 min-w-0 flex flex-col', d.bars && d.bars.length > 0 && 'min-h-[172px]')}>
+      <div className="flex items-center gap-3 min-w-0">
+        <h3 className="hud-label text-[11px] min-w-0">
+          {t.page ? <Link to={`/apps/${t.page}`} className="hover:underline">{title}</Link> : title}
+        </h3>
+        {d.caption && <span className="ml-auto shrink-0 text-xs text-text-muted truncate max-w-[50%]">{d.caption}</span>}
+      </div>
+      {(d.value || d.unit) && (
+        <p className="mt-3 flex items-baseline gap-2 min-w-0">
+          {d.value && (
+            <span className={clsx('font-mono text-[32px] leading-none font-bold tracking-tight [text-shadow:0_0_18px_rgb(var(--c-accent)/0.35)] truncate', d.tone ? TONE_TEXT[d.tone] : 'text-text')}>
+              {d.value}
+            </span>
+          )}
+          {d.unit && <span className="text-[13px] text-text-muted truncate">{d.unit}</span>}
+        </p>
+      )}
+      {d.progress && <Segments done={d.progress.value} running={0} total={d.progress.max} className="mt-3" />}
+      {d.lines && d.lines.length > 0 && (
+        <ul className="mt-3 space-y-1 text-[13px] text-text-muted">
+          {d.lines.map((l, i) => (
+            <li key={i} className={clsx('break-words', i === 0 && !d.value && clsx('text-[15px] font-semibold', d.tone ? TONE_TEXT[d.tone] : 'text-text'))}>{l}</li>
           ))}
         </ul>
+      )}
+      {d.bars && d.bars.length > 0 && (
+        <div className="mt-auto pt-4 flex items-end gap-[3px] h-[60px]" aria-hidden="true">
+          {d.bars.map((b, i) => (
+            <i
+              key={i}
+              className={clsx('flex-1 min-w-[2px]', i === d.bars!.length - 1 ? 'bg-text shadow-[0_0_10px_rgb(var(--c-accent))]' : 'bg-gradient-to-b from-accent to-accent/20')}
+              style={{ height: `${Math.max(4, Math.round((b / top) * 100))}%` }}
+            />
+          ))}
+        </div>
       )}
     </section>
   );
@@ -431,7 +460,7 @@ export function Today() {
         <>
           <div className="flex items-center gap-4 mb-4">
             <h2 className="hud-label text-[11.5px] shrink-0">Your apps</h2>
-            <span className="font-label text-[11px] uppercase tracking-[0.14em] text-text-muted hidden sm:inline">· in your order · Settings → Modules</span>
+            <span className="font-label text-[11px] uppercase tracking-[0.14em] text-text-muted hidden sm:inline">· the apps that show a tile · in your order</span>
             <span className="flex-1 h-px bg-gradient-to-r from-accent/40 to-transparent" aria-hidden="true" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

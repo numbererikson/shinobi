@@ -637,13 +637,24 @@ export interface PluginActionResponse {
   page?: PluginPage;
 }
 
-/** One app's part of Today: the lines its plugin writes for the morning brief. */
+/** What a plugin's tile shows (registry.tile), already cut to size by the server. */
+export interface TileData {
+  value?: string;
+  unit?: string;
+  caption?: string;
+  lines?: string[];
+  bars?: number[];
+  progress?: { value: number; max: number };
+  tone?: 'ok' | 'warn' | 'danger';
+}
+
+/** One app's tile on Today. */
 export interface TodayTile {
   plugin: string;
   module: string;
   page: string | null;
   icon: string | null;
-  lines: string[];
+  tile: TileData;
 }
 
 export function getTodayTiles(): Promise<{ tiles: TodayTile[] }> {

@@ -10,7 +10,7 @@ import { loadDiscoveredPlugins } from '../services/plugins/registry.js';
 import { buildApp } from './server.js';
 
 // Themes over the dashboard routes, with the bundled Themes plugin loaded as on
-// a server, and the Today tiles made from the plugins' brief sections.
+// a server, and the Today tiles the plugins register (registry.tile).
 
 const TOKEN = 'themes-test-dashboard-token-0123456789abcdef';
 const BASE = 'https://shinobi.example.com';
@@ -60,18 +60,18 @@ beforeAll(async () => {
       { id: 'glare', name: 'Glare', tokens: { ...${JSON.stringify(MIDNIGHT)}, bg: '#ffffff' } },
     ]);`,
   );
-  plugin('epsilon', 50, `registry.brief({ id: 'e', render: () => 'E says hi' });`);
+  plugin('epsilon', 50, `registry.tile({ render: () => ({ value: 'E', lines: ['E says hi'] }) });`);
   plugin(
     'alpha',
     40,
     `registry.registerPage({ id: 'alpha', title: 'Alpha', icon: 'music', render: () => [] });
-    registry.brief({ id: 'one', render: () => ['A1'] });
-    registry.brief({ id: 'two', render: () => 'A2\\nA3' });`,
+    registry.brief({ id: 'one', render: () => ['A brief line, not a tile'] });
+    registry.tile({ render: () => ({ value: '1,284', unit: 'blocked', caption: 'last 24 h', bars: [1, 2, 3], progress: { value: 2, max: 4 }, tone: 'warn' }) });`,
   );
-  plugin('beta', 30, `registry.brief({ id: 'b', render: () => { throw new Error('boom'); } });`);
-  plugin('gamma', 20, `registry.brief({ id: 'g', render: () => new Promise((r) => setTimeout(() => r('too late'), 4000)) });`);
-  plugin('delta', 10, `registry.brief({ id: 'd', render: () => null });`);
-  plugin('zeta', 5, `registry.brief({ id: 'z', render: () => 'Z is off' });`);
+  plugin('beta', 30, `registry.tile({ render: () => { throw new Error('boom'); } });`);
+  plugin('gamma', 20, `registry.tile({ render: () => new Promise((r) => setTimeout(() => r({ value: 'too late' }), 4000)) });`);
+  plugin('delta', 10, `registry.tile({ render: () => null });`);
+  plugin('zeta', 5, `registry.tile({ render: () => ({ value: 'Z is off' }) });`);
   await loadDiscoveredPlugins();
   app = buildApp({ enabled: true, token: TOKEN }, { mcp: false });
 });
@@ -159,19 +159,17 @@ describe('GET /api/themes and PUT /api/themes/selected', () => {
 });
 
 describe('GET /api/today/tiles', () => {
-  type Tile = { plugin: string; module: string; page: string | null; icon: string | null; lines: string[] };
+  type Tile = { plugin: string; module: string; page: string | null; icon: string | null; tile: Record<string, unknown> };
   const tiles = async (): Promise<Tile[]> => ((await (await req('/api/today/tiles')).json()) as { tiles: Tile[] }).tiles;
 
-  it('one tile per plugin with something to say, in module order; failing, slow, empty and switched-off sections left out', async () => {
+  it('one tile per plugin that registered one, in module order; failing, slow, empty and switched-off tiles left out, brief sections never shown', async () => {
     await toggle('user/zeta', false);
-    await req('/api/plugin-pages/themes/action', 'POST', { tool: 'plugin_themes_wish', args: { text: 'a calm forest at night' } });
     const started = Date.now();
     const got = await tiles();
-    expect(Date.now() - started).toBeLessThan(3_900); // gamma's 4 s section is not waited for
+    expect(Date.now() - started).toBeLessThan(3_900); // gamma's 4 s tile is not waited for
     expect(got).toEqual([
-      { plugin: THEMES_PLUGIN, module: 'Themes', page: 'themes', icon: 'palette', lines: ['🎨 Theme wish for Claude: a calm forest at night'] },
-      { plugin: 'user/epsilon', module: 'Epsilon', page: null, icon: null, lines: ['E says hi'] },
-      { plugin: 'user/alpha', module: 'Alpha', page: 'alpha', icon: 'music', lines: ['A1', 'A2', 'A3'] },
+      { plugin: 'user/epsilon', module: 'Epsilon', page: null, icon: null, tile: { value: 'E', lines: ['E says hi'] } },
+      { plugin: 'user/alpha', module: 'Alpha', page: 'alpha', icon: 'music', tile: { value: '1,284', unit: 'blocked', caption: 'last 24 h', bars: [1, 2, 3], progress: { value: 2, max: 4 }, tone: 'warn' } },
     ]);
   }, 10_000);
 
@@ -180,6 +178,6 @@ describe('GET /api/today/tiles', () => {
       ids: ['user/alpha', 'bundled/shinobi-plugin-themes', 'user/painter', 'user/epsilon', 'user/beta', 'user/gamma', 'user/delta', 'user/zeta'],
     });
     expect(order.status).toBe(200);
-    expect((await tiles()).map((t) => t.plugin)).toEqual(['user/alpha', THEMES_PLUGIN, 'user/epsilon']);
+    expect((await tiles()).map((t) => t.plugin)).toEqual(['user/alpha', 'user/epsilon']);
   }, 10_000);
 });

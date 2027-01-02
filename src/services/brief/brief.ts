@@ -95,18 +95,12 @@ export interface RenderedBriefSection {
   error: string | null;
 }
 
-export interface RenderBriefOptions {
-  /** How long one section may take (default 5 s); a slower one counts as failed. */
-  timeoutMs?: number;
-}
-
 /**
  * What each plugin has to say today, in the places of their modules (as the
  * dock), a plugin's sections in the order it registered them. The sections
  * render side by side, so one slow section costs its own time only.
  */
-export async function renderBriefSections(options: RenderBriefOptions = {}): Promise<RenderedBriefSection[]> {
-  const timeoutMs = options.timeoutMs ?? SECTION_TIMEOUT_MS;
+export async function renderBriefSections(): Promise<RenderedBriefSection[]> {
   const positions = modulePositions();
   const ordered = [...sections.values()]
     .filter((s) => isModuleEnabled(s.plugin))
@@ -115,7 +109,7 @@ export async function renderBriefSections(options: RenderBriefOptions = {}): Pro
     ordered.map(async (s): Promise<RenderedBriefSection> => {
       const base = { plugin: s.plugin, id: s.def.id };
       try {
-        const value = await withTimeout(Promise.resolve().then(() => s.def.render(s.api)), timeoutMs, `brief '${s.def.id}'`);
+        const value = await withTimeout(Promise.resolve().then(() => s.def.render(s.api)), SECTION_TIMEOUT_MS, `brief '${s.def.id}'`);
         return { ...base, lines: sectionLines(value), error: null };
       } catch (err) {
         return { ...base, lines: [], error: err instanceof Error ? err.message : String(err) };

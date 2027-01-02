@@ -1,13 +1,12 @@
-// The Today screen: one tile per plugin with what it has to say today.
-//
-// The tiles are the plugins' morning brief sections (registry.brief), drawn
-// as they are right now instead of once a day: in the places of their
-// modules, without switched-off modules, without a section that fails, takes
-// longer than 3 s or has nothing to say. A tile links to its plugin's first page.
+// The Today screen: one tile per plugin that registered one (registry.tile),
+// drawn as it is right now, in the places of the modules, without switched-off
+// modules and without a tile that fails, takes longer than 3 s or has nothing
+// to show. A tile links to its plugin's first page.
 
+import { stderr } from 'node:process';
 import { moduleName } from '../modules.js';
 import { firstPageOf } from '../plugins/pages.js';
-import { renderBriefSections } from './brief.js';
+import { renderPluginTiles, type PluginTile } from '../plugins/tiles.js';
 
 const TILE_TIMEOUT_MS = 3_000;
 
@@ -19,27 +18,31 @@ export interface TodayTile {
   page: string | null;
   /** That page's icon, or null when the plugin has no page. */
   icon: string | null;
-  /** The lines of the plugin's brief sections, in the order it registered them. */
-  lines: string[];
+  tile: PluginTile;
 }
 
+// A failing tile is reported once per process, not on every visit to Today.
+const reported = new Set<string>();
+
 export async function todayTiles(): Promise<TodayTile[]> {
-  const tiles = new Map<string, TodayTile>();
-  for (const section of await renderBriefSections({ timeoutMs: TILE_TIMEOUT_MS })) {
-    if (section.error !== null || section.lines.length === 0) continue;
-    const tile = tiles.get(section.plugin);
-    if (tile) {
-      tile.lines.push(...section.lines);
+  const out: TodayTile[] = [];
+  for (const rendered of await renderPluginTiles(TILE_TIMEOUT_MS)) {
+    if (rendered.error !== null) {
+      if (!reported.has(rendered.plugin)) {
+        reported.add(rendered.plugin);
+        stderr.write(`today: the tile of ${rendered.plugin} failed: ${rendered.error}\n`);
+      }
       continue;
     }
-    const page = firstPageOf(section.plugin);
-    tiles.set(section.plugin, {
-      plugin: section.plugin,
-      module: moduleName(section.plugin),
+    if (!rendered.tile) continue;
+    const page = firstPageOf(rendered.plugin);
+    out.push({
+      plugin: rendered.plugin,
+      module: moduleName(rendered.plugin),
       page: page?.id ?? null,
       icon: page?.icon ?? null,
-      lines: [...section.lines],
+      tile: rendered.tile,
     });
   }
-  return [...tiles.values()];
+  return out;
 }

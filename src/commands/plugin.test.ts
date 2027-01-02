@@ -10,6 +10,7 @@ import { resetPluginSettings } from '../services/plugins/settings.js';
 import { resetPluginState } from '../services/plugins/state.js';
 import { bundledPluginsDir } from '../services/plugins/discovery.js';
 import { resetThemeProviders } from '../services/plugins/themes.js';
+import { resetPluginTiles } from '../services/plugins/tiles.js';
 import { parsePluginCheck, pluginCheck, type CheckStep } from './plugin.js';
 
 let dir: string;
@@ -34,6 +35,7 @@ beforeEach(() => {
   resetPluginSettings();
   resetBriefSections();
   resetThemeProviders();
+  resetPluginTiles();
 });
 
 async function check(name: string, code: string, steps: CheckStep[] = []): Promise<{ ok: boolean; text: string }> {
@@ -56,7 +58,8 @@ describe('plugin check', () => {
         ${tool('plugin_good_add', "(a) => registry.state.update('n', (n) => (n ?? 0) + a.by)", "{ by: { type: 'integer' } }")}
         registry.registerPage({ id: 'good', title: 'Good', render: () => [{ type: 'text', text: 'count ' + (registry.state.get('n') ?? 0) }] });
         registry.schedule({ id: 'tell', cron: '0 8 * * *', run: () => registry.notify({ title: 'Good', body: 'it is ' + registry.state.get('n') }) });
-        registry.brief({ id: 'good', render: () => 'A good day' });`),
+        registry.brief({ id: 'good', render: () => 'A good day' });
+        registry.tile({ render: () => ({ value: String(registry.state.get('n') ?? 0), unit: 'added' }) });`),
       [{ call: 'plugin_good_add', args: { by: '2' } }, { call: 'plugin_good_add', args: { by: '3' } }, { run: 'tell' }],
     );
     expect(text).toContain('plugin_good_add: Does it');
@@ -65,6 +68,8 @@ describe('plugin check', () => {
     expect(text).toContain('"count 5"'); // the page, after the calls
     expect(text).toContain('Good: it is 5'); // the notification
     expect(text).toContain('A good day');
+    expect(text).toContain('Today tile');
+    expect(text).toContain('"value": "5"'); // the tile, after the calls
     expect(text).toContain('No problems found.');
     expect(ok).toBe(true);
   });
@@ -77,7 +82,8 @@ describe('plugin check', () => {
         ${tool('plugin_bad_throws', "() => { throw new Error('no such thing') }")}
         registry.registerPage({ id: 'empty', title: 'Empty', render: () => [{ type: 'text', text: registry.state.get('list').length }] });
         registry.registerPage({ id: 'odd', title: 'Odd', render: () => [{ type: 'carousel' }, { type: 'text', text: 'fine' }] });
-        registry.brief({ id: 'bad', render: () => { throw new Error('overslept') } });`),
+        registry.brief({ id: 'bad', render: () => { throw new Error('overslept') } });
+        registry.tile({ render: () => { throw new Error('no figure') } });`),
       [{ call: 'plugin_bad_throws', args: {} }, { call: 'plugin_bad_loose', args: {} }, { call: 'list_projects', args: {} }, { run: 'never' }],
     );
     expect(ok).toBe(false);
@@ -90,6 +96,7 @@ describe('plugin check', () => {
       '--call list_projects: the plugin has no such tool',
       'schedule never: the plugin has no such schedule',
       "morning brief 'bad': overslept",
+      'Today tile: no figure',
     ]) {
       expect(text).toContain(problem);
     }

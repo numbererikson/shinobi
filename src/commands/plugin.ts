@@ -23,6 +23,7 @@ import { listPluginSchedules, runPluginSchedule } from '../services/plugins/sche
 import { declaredSettings, saveSettings } from '../services/plugins/settings.js';
 import { findPlugin } from '../services/plugins/state.js';
 import { checkTheme, themeProviderOf } from '../services/plugins/themes.js';
+import { renderPluginTiles } from '../services/plugins/tiles.js';
 
 const CALL_TIMEOUT_MS = 30_000;
 const MAX_SHOWN = 4_000;
@@ -223,6 +224,12 @@ export async function pluginCheck(file: string, steps: readonly CheckStep[] = []
     for (const section of await renderBriefSections()) {
       if (section.error !== null) problems.push(`morning brief '${section.id}': ${section.error}`);
       else print(`\nMorning brief, ${section.id}\n${indent(section.lines.join('\n') || '(nothing today)')}`);
+    }
+
+    // As the Today screen draws it: cut to size, 3 s.
+    for (const rendered of await renderPluginTiles(3_000)) {
+      if (rendered.error !== null) problems.push(`Today tile: ${rendered.error}`);
+      else print(`\nToday tile\n${indent(rendered.tile ? shown(rendered.tile) : '(no tile now)')}`);
     }
 
     const sent = listNotifications().reverse();

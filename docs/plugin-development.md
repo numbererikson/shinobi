@@ -40,8 +40,8 @@ shinobi plugin check hello-world.mjs --call plugin_hello_world name=Ada
 loads the file into a throwaway Shinobi (an empty database, none of your
 settings, none of the [plugins bundled with Shinobi](#plugins-bundled-with-shinobi))
 and prints what it adds: tools and their arguments, themes, pages as the
-dashboard would draw them, schedules, the morning brief, notifications it
-sent. Everything that is wrong is listed at the end, and the exit code is 1.
+dashboard would draw them, schedules, the morning brief, the Today tile,
+notifications it sent. Everything that is wrong is listed at the end, and the exit code is 1.
 
 | Option | What it does |
 | --- | --- |
@@ -179,6 +179,7 @@ MCP tool registry:
   `runPushAction(token)` then presses one of its buttons by token.
 - `registry.themes` offers only the plugin's own themes; the selected theme
   is stored in the test's database as on a server.
+- `renderTile()` renders the plugin's Today tile as the dashboard would, or `null`.
 
 ## Settings (`registry.registerSettings`)
 
@@ -450,14 +451,51 @@ if (typeof registry.brief === 'function') {
 - Plain text only: at most 6 lines per section, 200 characters per line. A
   render that throws or takes longer than 5 s shows as "(Name: not available)".
 - A switched-off module drops out of the brief.
-- The same sections are the tiles of the dashboard's Today screen
-  (`GET /api/today/tiles`), one tile per plugin, drawn when the screen opens.
-  There a section that fails or takes longer than 3 s is left out, as is one
-  with nothing to say.
+- The brief is not the Today screen: a plugin that wants a tile there
+  registers one with `registry.tile` (below).
 - The time is `SHINOBI_BRIEF_CRON` (default `45 7 * * *`, `off` disables) in
   `SHINOBI_TIMEZONE`. The `morning_brief` tool previews it, and pushes it now
   with `send: true`.
 - In tests, `createInProcessRegistry(...).briefs` holds the registered sections.
+
+## A tile on the Today screen (`registry.tile`)
+
+The dashboard's start page, Today, shows one tile per plugin that registered
+one, in the owner's order of the apps. The tile is data, like a page: the
+dashboard draws it in the theme's look.
+
+```js
+if (typeof registry.tile === 'function') {
+  registry.tile({
+    render: async () => {
+      const s = await stats();
+      if (!s) return null; // not configured: no tile
+      return {
+        value: s.blocked.toLocaleString('en'), // the big figure
+        unit: 'blocked',
+        caption: 'last 24 h',                   // small, top right
+        lines: [`${s.percent}% of ${s.total.toLocaleString('en')} requests`],
+        bars: s.blockedPerHour,                 // a small bar chart, the last bar highlighted
+        tone: s.paused ? 'warn' : undefined,    // colours the figure: ok | warn | danger
+      };
+    },
+  });
+}
+```
+
+- Fields: `value` (at most 24 characters), `unit`, `caption` (40 each),
+  `lines` (4 lines of 120), `bars` (48 non-negative numbers),
+  `progress: { value, max }` (ten segments), `tone`. Anything longer is cut,
+  anything else is dropped; a tile with nothing to draw is not shown.
+- `render` runs each time Today opens, every plugin's at once, with a 3 s
+  timeout. A tile that throws, runs late or returns `null` is not shown; a
+  switched-off module shows none. Keep it to what the plugin already has or
+  one quick call.
+- One tile per plugin: a second `registry.tile` throws. The tile links to the
+  plugin's first page.
+- `GET /api/today/tiles` returns `{ tiles: [{ plugin, module, page, icon, tile }] }`.
+- In tests, `createInProcessRegistry(...).renderTile()` renders the tile as
+  Today would (cut to size), or `null`.
 
 ## Dashboard themes (`registry.registerThemes`)
 
